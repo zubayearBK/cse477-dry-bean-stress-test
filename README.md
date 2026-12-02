@@ -8,107 +8,98 @@
 
 ---
 
-## Academic & Course Metadata
+## Academic and Course Metadata
 
 | Field | Details |
 | :--- | :--- |
-| **Institution** | East West University --- Department of Computer Science and Engineering |
-| **Course** | **CSE477 --- Data Mining** |
-| **Semester & Section** | Fall 2026 \| **Section: 4** |
+| **Institution** | East West University, Department of Computer Science and Engineering |
+| **Course** | **CSE477: Data Mining** |
+| **Semester and Section** | Fall 2026 \| **Section: 4** |
 | **Instructor** | **Sanzana Karim Lora**, Lecturer, Department of Computer Science and Engineering |
-| **Assigned Group Theme** | **Group 10 --- "The Data Mining Stress Test"** (*How Much Can a Data-Mining Model Survive?*) |
+| **Assigned Group Theme** | **Group 10: "The Data Mining Stress Test"** (*How Much Can a Data-Mining Model Survive?*) |
 | **Research Title** | *Surviving Imperfect Data: A Multi-Dimensional Robustness Stress Test of Data Mining Pipelines on Morphological Dry Bean Features* |
 | **Submitted By** | **Syed Zubayear Bin Khaled** (ID: `2023-2-60-107`) <br> **Md. Arifur Rahman Shihab** (ID: `2023-2-60-176`) |
 | **GitHub Repository** | [https://github.com/zubayearBK/cse477-dry-bean-stress-test](https://github.com/zubayearBK/cse477-dry-bean-stress-test) |
 
 ---
 
-## Research Overview & Core Mission
+## Research Overview
 
-Standard data mining curricula and academic benchmarks prioritize maximizing classification accuracy on pristine laboratory datasets. However, real-world machine vision systems in industrial agriculture suffer from dirty lenses, fluctuating illumination, missing sensor telemetry, and calibration drift. 
-
-Our mission as **Group 10 (The Data Mining Stress Test)** is to treat the benchmark UCI Dry Bean dataset ($N = 13{,}611$ raw records across $7$ botanical cultivars) as a controlled baseline ($100\%$ data quality) and systematically evaluate the degradation trajectories of foundational data mining algorithms under controlled data corruption.
-
-```
-"Do not start with an algorithm. Start with a question.
-Do not ask only 'Which algorithm gives the highest score?'
-Instead ask: 'Under what conditions does this method reveal useful patterns, and why?'"
-```
+Standard data mining benchmarks prioritize classification accuracy on pristine laboratory data, whereas industrial agricultural sorting equipment faces sensor drift, missing telemetry, dust, and occasional measurement spikes. Using the UCI Dry Bean dataset ($N = 13{,}611$ raw instances, cleaned to $N = 13{,}543$ across $7$ cultivars) as a clean baseline ($100\%$ data quality), this project measures how distance metrics, clustering algorithms, supervised classifiers, and dimensionality reduction degrade across **10 independent random seeds (`42..51`)**.
 
 ---
 
-## Architectural & Experimental Frameworks
+## Architectural and Experimental Frameworks
 
 ### 1. End-to-End Data Mining Pipeline
 
 ```mermaid
 flowchart TD
-    A["Raw UCI Dry Bean Dataset (13,611 rows, 16 features)"] --> B["6-Dimension Data Quality Audit"]
+    A["Raw UCI Dry Bean Dataset (13,611 rows, 16 features)"] --> B["6-Dimension Data Quality Audit & Programmatic Bounds"]
     B --> C["Deduplication (68 HOROZ duplicates removed -> 13,543 rows)"]
-    C --> D["Stratified 80/20 Train-Test Split (10,834 Train / 2,709 Test)"]
-    D --> E["Scaling Comparisons (Raw vs StandardScaler vs MinMaxScaler vs RobustScaler)"]
-    D --> F["Feature Selection & Dimensionality Reduction (VIF 317,671 -> 18.44 & PCA 95%)"]
+    C --> D["Stratified 80/20 Split (10,834 Train / 2,709 Test)"]
+    D --> E["Scaling Regimes (Raw vs Standard vs MinMax vs Robust)"]
+    D --> F["Train-Only Relevance Pruning (VIF 312,245 -> 61.79) & PCA (95.04%)"]
     E & F --> G["Core Mining Pipelines"]
     G --> H1["Similarity: L2 vs L1 vs Cosine (k=10)"]
-    G --> H2["Clustering: k-Means vs Ward vs DBSCAN"]
-    G --> H3["Classification: Decision Tree vs Rule-Based vs GaussianNB vs k-NN"]
-    G --> H4["Association Mining: FP-Growth Class Rules"]
-    H1 & H2 & H3 & H4 --> I["Group 10 Multi-Axis Stress Tests"]
-    I --> J["Master Robustness Curves & Overleaf Research Report"]
+    G --> H2["Full-Data Clustering (N=13,543): k-Means, Ward & DBSCAN + k-Distance Grid"]
+    G --> H3["Classification: Tuned DT, Depth-4 Tree Rule Extraction, GaussianNB & k-NN"]
+    G --> H4["Association Mining: FP-Growth (max_len=4, 8,508 CARs)"]
+    H1 & H2 & H3 & H4 --> I["10-Seed Multi-Axis Stress Tests (Seeds 42..51)"]
+    I --> J["Robustness Curves & Overleaf LaTeX Report"]
 ```
 
-### 2. Group 10 Stress-Test Experimental Design
+### 2. 10-Seed Stress-Test Experimental Design (SRQ1 to SRQ4)
 
 ```mermaid
 flowchart LR
-    Base["Pristine Baseline (100% Quality)"] --> ST1["Stress Test 1: MCAR Missingness<br/>(0%, 5%, 10%, 20%, 30%<br/>Median vs k-NN Imputation)"]
-    Base --> ST2["Stress Test 2: Extreme Outliers<br/>(0%, 5%, 10%, 20% records<br/>+8-sigma sensor spikes)"]
-    Base --> ST3["Stress Test 3: Normalization Swap<br/>(Raw vs Std vs MinMax vs Robust<br/>Clean vs 10% Outliers)"]
-    Base --> ST4["Stress Test 4: Dimensionality Stress<br/>(16 Features vs Pruned 8 vs<br/>PCA-4 95% vs PCA-2 82%)"]
-    ST1 & ST2 & ST3 & ST4 --> Synthesis["Degradation Trajectories & Master Comparative Matrix"]
+    Base["10-Seed Baseline (Seeds 42..51)"] --> ST1["SRQ1: Paired MCAR Missingness<br/>(0%, 5%, 10%, 20%, 30%<br/>Median vs Full-Donor Standardized k-NN)<br/>Graceful Cutoff: <= 0.02 F1 Drop"]
+    Base --> ST2["SRQ2: Dual +8-Sigma Outlier Regimes<br/>(0%, 5%, 10%, 20% rows corrupted)<br/>Train-Only vs Train+Test Sensor Spikes"]
+    Base --> ST3["SRQ3: Normalization Sensitivity<br/>(Raw vs Standard vs MinMax vs Robust<br/>Clean vs 10% Train+Test Outliers)"]
+    Base --> ST4["SRQ4: Dimensionality Stress<br/>(16 Features vs Train-Only Pruned 8 vs<br/>PCA-4 vs PCA-2)"]
+    ST1 & ST2 & ST3 & ST4 --> Synthesis["Mean +/- SD Curves & Master Comparative Matrix"]
 ```
 
 ---
 
-## Visual Gallery of Signature Robustness Curves
+## Visual Gallery of Robustness Curves
 
-The flagship scientific deliverable of Group 10 is our suite of **Data Mining Robustness Curves** tracking exact model degradation:
+All curves report **10-seed `mean +/- SD`** across stratified splits and corruption draws:
 
-| Stress Test 1: Missing Data MCAR (SRQ1) | Stress Test 2: Outlier Corruption (SRQ2) |
+| SRQ1: Missing Data MCAR (Paired Masks) | SRQ2: Outlier Corruption (Train-Only vs Train+Test) |
 | :---: | :---: |
 | <img src="results/figures/fig13_robustness_curve_missing_data.png" alt="Missing Data Robustness" width="450"/> | <img src="results/figures/fig14_robustness_curve_outliers.png" alt="Outlier Robustness" width="450"/> |
-| *Macro-F1 & k-Means ARI degradation across 0%--30% MCAR missingness comparing Median vs. k-NN imputation.* | *Decision Tree resilience vs. catastrophic k-Means centroid collapse (Delta ARI = -0.4242) and DBSCAN noise absorption.* |
-| **Stress Test 3: Normalization Sensitivity (SRQ3)** | **Stress Test 4: Dimensionality & Collinearity (SRQ4)** |
+| *Paired-mask MCAR curves against the `0.02` F1 drop limit: full-donor k-NN stays graceful through 20% MCAR (`-0.0120`) while Median crosses between 10% and 20%.* | *Decision Trees survive 20% Train+Test spikes (`-0.0145`), whereas k-NN drops `-0.1436` under test spikes and k-Means ARI falls from `0.6670` to `0.2732`.* |
+| **SRQ3: Normalization Sensitivity** | **SRQ4: Dimensionality and Collinearity Stress** |
 | <img src="results/figures/fig15_scaling_sensitivity_stress.png" alt="Scaling Sensitivity" width="450"/> | <img src="results/figures/fig16_feature_reduction_stress.png" alt="Feature Reduction" width="450"/> |
-| *Scale distortion proof: raw Euclidean distance drops k-NN F1 by 0.1985; RobustScaler preserves clustering under outliers.* | *Collinearity pruning boosts Gaussian Naïve Bayes F1 by +0.0136; PCA-2 compression causes severe boundary loss.* |
+| *Unscaled inputs cut k-NN Macro-F1 by `-0.2121` (`0.9326` to `0.7205`); clean RobustScaler yields peak k-Means ARI (`0.6774`).* | *Train-only relevance pruning cuts mean max VIF (`313,597` to `75.32`) and improves Gaussian Naive Bayes by `+0.0136` F1.* |
 
 ---
 
-## Master Comparative Performance Matrix
+## Master Comparative Performance Matrix (10-Seed Mean)
 
-| Model Algorithm | Mathematical Paradigm | Clean Baseline Macro-F1 | 30% MCAR Drop | 20% Outlier Drop | Raw Scale Distortion Drop | Optimal Operational Regime |
-| :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| **Decision Tree (Tuned)** | Axis-Aligned Inequalities | $0.9211$ | $-0.0648$ | **$-0.0110$** | **$-0.0014$** | Scale-invariant; extreme outlier pipelines. |
-| **k-NN ($k=7$)** | Metric Space Majority | **$0.9237$** | $-0.0560$ | $+0.0009$ | **$-0.1985$** | Normalized pipelines; moderate missingness. |
-| **Gaussian Naïve Bayes** | Probabilistic Product | $0.9072$ | **$-0.0232$** | $-0.0747$ | $-0.1403$ | De-correlated features; high missingness. |
-| **Rule-Based Classifier** | Depth-Limited Tree | $0.7520$ | $-0.1458$ | $-0.0043$ | $0.0000$ | Human-auditable regulatory inspection. |
-| **$k$-Means ($k=7$)** | Centroid WCSS | $0.6669^*$ | $-0.1049^*$ | **$-0.4242^*$** | $-0.2788^*$ | Clean, spherical, outlier-free clusters. |
+| Model Algorithm | Paradigm | Clean F1 | 30% MCAR Drop (Med) | 20% Out. Drop (Train-Only) | 20% Out. Drop (Train+Test) | Raw Scale Drop | Pruned-8 Diff | Optimal Operational Regime |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **Decision Tree (Tuned)** | Axis-Aligned Tree | $0.9198$ | $-0.0642$ | **$-0.0030$** | **$-0.0145$** | **$-0.0002$** | $+0.0003$ | Unscaled features and deployment spikes. |
+| **k-NN ($k=7$)** | Instance-Based | **$0.9326$** | $-0.0554$ | **$-0.0002$** | $-0.1436$ | $-0.2121$ | $-0.0001$ | Clean normalized metric pipelines. |
+| **Gaussian Naive Bayes** | Generative Bayes | $0.9071$ | **$-0.0216$** | $-0.0784$ | $-0.2012$ | $-0.1400$ | **$+0.0136$** | Collinearity-pruned features and MCAR data. |
+| **Depth-4 Tree Rule Extraction** | Shallow Rule Tree | $0.8053$ | $-0.2367$ | $-0.0549$ | $-0.0698$ | **$0.0000$** | $-0.0508$ | Fast transparent gating (zero `BARBUNYA` recall on Seed 42). |
 
-*\*Clustering performance evaluated via Adjusted Rand Index (ARI).*
-
----
-
-## Five High-Impact Research Findings
-
-1. **The 100% BOMBAY Outlier Paradox:** Exactly $522/522$ `BOMBAY` grains ($100.0\%$) exceed the global $1.5\times\text{IQR}$ upper threshold for `Area` ($99{,}031.25$ pixels), yet `BOMBAY` achieves flawless $100\%$ precision and recall across every tested classifier. Blind global outlier filtering would have completely eradicated a valid biological variety.
-2. **Raw Euclidean Distance Collapse & Area Hijacking:** The $75.5\text{M}\times$ scale disparity between `Area` ($\sim 10^5$) and `ShapeFactor2` ($\sim 10^{-3}$) causes raw Euclidean distance to collapse into a 1D pixel count sort ($1.51\%$ neighbor overlap with standardized space), dropping top-10 neighbor class purity from $89.37\%$ down to $64.39\%$ ($\Delta = -0.2498$).
-3. **Naïve Bayes Performance Inversion:** Pruning 8 collinear size features ($r > 0.98$) reduces maximum VIF from $317{,}671.59$ to $18.44$ and directly **increases** Gaussian Naïve Bayes Macro-F1 from $0.9072$ to **$0.9208$** ($\Delta = +0.0136$) by restoring the validity of conditional independence.
-4. **Decision Tree Invariance to Extreme Outliers:** Injected $+8\sigma$ spikes cause Decision Tree Macro-F1 to drop by only $1.10$ percentage points ($\Delta = -0.0110$, a $1.19\%$ relative drop at $20\%$ corruption) due to rank-order inequality splits, whereas $k$-Means centroids are forcefully dragged into empty space, collapsing ARI by $\Delta = -0.4242$ (from $0.6669$ to $0.2427$).
-5. **High-Lift Morphological Signatures:** Quantile-discretized FP-Growth discovers `{Area_High + AspectRation_Low + roundness_Low} -> {Class_BARBUNYA}` with an exceptional Lift of **$10.0345$** ($\text{Conf} = 97.95\%$), while overlapping varieties (`SIRA` vs. `DERMASON`) yield high confidence but bounded lift due to high baseline prevalence.
+*Note: On full-data clustering ($N = 13{,}543$), Hierarchical Ward ($k=7$) achieves $\text{ARI} = 0.6749$ (Silhouette $0.2886$), $k$-Means ($k=7$) achieves $\text{ARI} = 0.6670$ (Silhouette $0.3088$), and DBSCAN ($\varepsilon = 1.5$, $\text{min\_samples} = 10$) isolates $487$ pure `BOMBAY` grains with $1.71\%$ noise ($\text{ARI} = 0.0343$).*
 
 ---
 
-## Dataset Attribution & Provenance
+## Five Key Findings
+
+1. **The 100% BOMBAY Outlier Paradox:** All $522/522$ `BOMBAY` beans ($100.0\%$) fall above the global `Area` upper IQR fence ($99{,}031.25$ pixels), yet `BOMBAY` achieves $1.0000$ F1 across every classifier and isolates cleanly in DBSCAN Cluster 1 ($487$ pure grains).
+2. **Unscaled Distance Collapse:** Raw ranges span $75.5\text{M}\times$ (`Area`/`ShapeFactor2`) and $78.2\text{M}\times$ (`ConvexArea`/`ShapeFactor2`). Unscaled Euclidean 10-NN shares just $0.0151$ Jaccard overlap with StandardScaler, dropping 10-NN purity by $0.2498$ and $k$-NN Macro-F1 by $0.2121$.
+3. **Naive Bayes Gain Under Relevance Pruning:** Sorting features on `train_df` by combined ANOVA/MI rank and pruning at $|r| < 0.90$ reduces mean max VIF from $313{,}596.95$ to $75.32$ and raises Gaussian Naive Bayes Macro-F1 by $+0.0136$ ($0.9071 \to 0.9206$).
+4. **Train-Only vs. Train+Test Outlier Asymmetry:** Decision Trees keep Macro-F1 drops small under both Train-Only ($0.0030$) and Train+Test ($0.0145$) $+8\sigma$ spikes, whereas $k$-NN survives Train-Only ($0.0002$) but drops $0.1436$ once test queries experience spikes, while $k$-Means ARI drops to $0.2732$.
+5. **Full-Donor k-NN Imputation Advantage:** Using paired MCAR masks across all $10{,}834$ standardized training donors, $k$-NN imputation beats Median imputation at every missingness rate, holding Decision Tree within the $0.02$ cutoff through $20\%$ MCAR and gaining $+0.0373 \pm 0.0067$ F1 at $30\%$ MCAR.
+
+---
+
+## Dataset Attribution and Provenance
 
 * **UCI Repository DOI:** [10.24432/C50S4B](https://doi.org/10.24432/C50S4B)
 * **Primary Publication:** Koklu, M., & Ozkan, I. A. (2020). Multiclass classification of dry beans using computer vision and machine learning techniques. *Computers and Electronics in Agriculture*, 174, 105507. [https://doi.org/10.1016/j.compag.2020.105507](https://doi.org/10.1016/j.compag.2020.105507)
@@ -127,61 +118,52 @@ cse477-group10-stress-test/
 │   └── cleaned/
 │       └── dry_bean_cleaned.csv           # Deduplicated baseline (13,543 records)
 ├── notebooks/
-│   └── project_analysis.ipynb             # Master executable research notebook (Stages 1-13)
+│   └── project_analysis.ipynb             # Executable research notebook (Stages 1-13)
 ├── src/
 │   ├── __init__.py
-│   ├── analysis.py                        # Core data loading, audit, and Stages 1-7 functions
-│   └── stress_tests.py                    # Modular Stages 8-13 and 4 stress-test implementations
+│   ├── analysis.py                        # Data loading, quality audit, and Stages 1-7
+│   ├── stress_tests.py                    # Stages 8-13 and 10-seed stress tests
+│   └── run_all.py                         # Full end-to-end CLI pipeline runner
 ├── results/
-│   ├── figures/                           # 16 publication-grade figures (300 DPI PNG + vector PDF)
-│   │   ├── fig01_scaling_comparison.{png,pdf}
-│   │   ├── ...
-│   │   └── fig16_feature_reduction_stress.{png,pdf}
-│   └── tables/                            # 22 machine-readable CSV tables + master metrics JSON
-│       ├── metrics_summary.json
-│       ├── master_comparative_analysis.csv
-│       └── ...
+│   ├── figures/                           # 17 figure pairs (fig01..fig16 + fig09b, PNG + PDF)
+│   └── tables/                            # CSV tables (including 10-seed & paired logs) + metrics_summary.json
 ├── report/
 │   └── latex/
-│       ├── main.tex                       # Master Overleaf-ready LaTeX research report
-│       └── references.bib                 # 18 verified BibTeX academic references
-├── requirements.txt                       # Exact pinned Python dependencies
-├── PROJECT_CONTEXT.md                     # Single source of truth specification
-└── README.md                              # This document
+│       ├── main.tex                       # Overleaf-ready LaTeX research report
+│       └── references.bib                 # 18 verified BibTeX references
+├── requirements.txt                       # Python dependencies
+├── PROJECT_CONTEXT.md                     # Authoritative project specification
+└── README.md                              # Project documentation
 ```
 
 ---
 
-## Quickstart & Reproducibility Guide
+## Quickstart and Reproducibility
 
-### 1. Local Python Environment (Recommended)
+### 1. Local Python Environment
 
 ```bash
-# Clone repository
 git clone https://github.com/zubayearBK/cse477-dry-bean-stress-test.git
 cd cse477-dry-bean-stress-test
 
-# Create virtual environment and activate
 python -m venv .venv
 # Windows:
 .\.venv\Scripts\activate
 # Linux/macOS:
 # source .venv/bin/activate
 
-# Install dependencies
 pip install -r requirements.txt
 
-# Run full research pipeline CLI
-python -m src.analysis
+# Run complete 10-seed pipeline (Stages 1-13)
+python -u src/run_all.py
 ```
 
 ### 2. Google Colab Execution
 
-Open `notebooks/project_analysis.ipynb` in Google Colab directly via the badge above. The notebook includes automated Google Drive and GitHub repo cloning fallbacks in Code Cell 1 and Code Cell 2, enabling execution on free Colab instances with zero manual file uploads.
+Open `notebooks/project_analysis.ipynb` in Google Colab via the badge above. Code Cell 1 and Code Cell 2 clone the repository and load the dataset automatically.
 
 ### 3. Overleaf LaTeX Compilation
 
-1. Create a new blank project on [Overleaf](https://www.overleaf.com/).
-2. Upload `report/latex/main.tex` and `report/latex/references.bib`.
-3. Create a `figures/` directory inside your Overleaf project and upload the 16 figures from `results/figures/` (or compile with standard pdfLaTeX).
-4. Select the standard **pdfLaTeX** compiler. The document will compile cleanly with Roman-numbered front matter, clickable DOI citations, and vector graphics.
+1. Upload `report/latex/main.tex` and `report/latex/references.bib` to Overleaf.
+2. Create a `figures/` directory in Overleaf and upload the 17 figures (`fig01` through `fig16` plus `fig09b`) from `results/figures/`.
+3. Compile with **pdfLaTeX**.

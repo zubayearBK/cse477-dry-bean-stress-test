@@ -1,6 +1,8 @@
 import os
 import sys
 import json
+import warnings
+warnings.filterwarnings("ignore")
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -11,6 +13,7 @@ from sklearn.preprocessing import StandardScaler, MinMaxScaler, RobustScaler, La
 from sklearn.feature_selection import f_classif, mutual_info_classif
 from sklearn.decomposition import PCA
 from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import train_test_split
 
 RANDOM_STATE = 42
 np.random.seed(RANDOM_STATE)
@@ -84,12 +87,15 @@ def audit_data_quality(df):
     dup_all_breakdown = df[dup_mask][TARGET_COL].value_counts().to_dict()
     
     domain_checks = {
-        "non_positive_values": {c: int((df[c] <= 0).sum()) for c in num_cols},
-        "solidity_gt_1": int((df["Solidity"] > 1.0).sum()) if "Solidity" in df.columns else 0,
-        "extent_gt_1": int((df["Extent"] > 1.0).sum()) if "Extent" in df.columns else 0,
-        "eccentricity_ge_1": int((df["Eccentricity"] >= 1.0).sum()) if "Eccentricity" in df.columns else 0,
-        "roundness_gt_1": int((df["roundness"] > 1.0).sum()) if "roundness" in df.columns else 0,
+        "all_dimensions_positive": bool(all((df[c] > 0).all() for c in num_cols)),
+        "solidity_le_1": bool((df["Solidity"] <= 1.0).all()) if "Solidity" in df.columns else True,
+        "extent_le_1": bool((df["Extent"] <= 1.0).all()) if "Extent" in df.columns else True,
+        "roundness_le_1": bool((df["roundness"] <= 1.0).all()) if "roundness" in df.columns else True,
+        "eccentricity_lt_1": bool((df["Eccentricity"] < 1.0).all()) if "Eccentricity" in df.columns else True,
+        "convex_area_ge_area": bool((df["ConvexArea"] >= df["Area"]).all()) if ("ConvexArea" in df.columns and "Area" in df.columns) else True,
+        "major_ge_minor": bool((df["MajorAxisLength"] >= df["MinorAxisLength"]).all()) if ("MajorAxisLength" in df.columns and "MinorAxisLength" in df.columns) else True,
     }
+    domain_checks_all_valid = bool(all(domain_checks.values()))
     
     iqr_outliers = {}
     for c in num_cols:
@@ -110,9 +116,9 @@ def audit_data_quality(df):
             "percentage": pct
         }
         
-    q1_area = df["Area"].quantile(0.25)
-    q3_area = df["Area"].quantile(0.75)
-    upper_area = q3_area + 1.5 * (q3_area - q1_area)
+    q1_area = float(df["Area"].quantile(0.25))
+    q3_area = float(df["Area"].quantile(0.75))
+    upper_area = float(q3_area + 1.5 * (q3_area - q1_area))
     area_outlier_df = df[df["Area"] > upper_area]
     area_outlier_by_class = area_outlier_df[TARGET_COL].value_counts().to_dict()
     bombay_total = int((df[TARGET_COL] == "BOMBAY").sum())
@@ -143,16 +149,19 @@ def audit_data_quality(df):
     audit_df = pd.DataFrame(audit_rows)
     
     area_range = float(df["Area"].max() - df["Area"].min())
+    conv_range = float(df["ConvexArea"].max() - df["ConvexArea"].min())
     sf2_range = float(df["ShapeFactor2"].max() - df["ShapeFactor2"].min())
     range_ratio_area_sf2 = float(area_range / sf2_range)
-    
-    all_domain_valid = bool(
-        sum(domain_checks["non_positive_values"].values()) == 0 and
-        domain_checks["solidity_gt_1"] == 0 and
-        domain_checks["extent_gt_1"] == 0 and
-        domain_checks["eccentricity_ge_1"] == 0 and
-        domain_checks["roundness_gt_1"] == 0
-    )
+    range_ratio_conv_sf2 = float(conv_range / sf2_range)
+
+    area_min = float(df["Area"].min())
+    area_scaled = (df["Area"] - area_min) / area_range
+    pct_area_le_35 = float((area_scaled <= 0.35).mean() * 100)
+    pct_area_le_08 = float((area_scaled <= 0.08).mean() * 100)
+
+    non_bombay = df[df[TARGET_COL] != "BOMBAY"]
+    non_bombay_scaled = (non_bombay["Area"] - area_min) / area_range
+    pct_non_bombay_le_35 = float((non_bombay_scaled <= 0.35).mean() * 100)
     
     audit_results = {
         "total_records": len(df),
@@ -164,15 +173,19 @@ def audit_data_quality(df):
         "duplicate_class_breakdown": dup_class_breakdown,
         "duplicate_all_breakdown": dup_all_breakdown,
         "domain_checks": domain_checks,
-        "domain_checks_all_valid": all_domain_valid,
+        "domain_checks_all_valid": domain_checks_all_valid,
         "iqr_outliers": iqr_outliers,
-        "area_upper_threshold": float(upper_area),
+        "area_upper_threshold": upper_area,
         "area_outliers_total": len(area_outlier_df),
         "area_outliers_by_class": area_outlier_by_class,
         "bombay_total": bombay_total,
         "bombay_area_outliers": bombay_area_outliers,
         "bombay_outlier_fraction": float(bombay_area_outliers / bombay_total) if bombay_total > 0 else 0.0,
         "range_ratio_area_to_shapefactor2": range_ratio_area_sf2,
+        "range_ratio_convex_to_shapefactor2": range_ratio_conv_sf2,
+        "minmax_area_pct_le_35_overall": pct_area_le_35,
+        "minmax_area_pct_le_08_overall": pct_area_le_08,
+        "minmax_area_pct_le_35_non_bombay": pct_non_bombay_le_35,
         "solidity_variance": float(df["Solidity"].var()),
         "shapefactor4_variance": float(df["ShapeFactor4"].var()),
         "audit_table": audit_df
@@ -282,21 +295,33 @@ def compare_scalers(df, features=None, output_fig_path="results/figures/fig01_sc
         fig, axes = plt.subplots(2, 2, figsize=(15, 11), dpi=300)
         axes = axes.flatten()
         scaler_names = list(scalers.keys())
+        palette = sns.color_palette("Set2", len(display_features))
         
         for i, s_name in enumerate(scaler_names):
             ax = axes[i]
             data_sub = scaled_dfs[s_name][display_features]
-            sns.boxplot(data=data_sub, ax=ax, palette="Set2", showmeans=True,
-                        meanprops={"marker": "o", "markerfacecolor": "red", "markeredgecolor": "black", "markersize": 5})
+            box_data = [data_sub[col].dropna().values for col in display_features]
+            bp = ax.boxplot(
+                box_data,
+                tick_labels=display_features,
+                patch_artist=True,
+                showmeans=True,
+                meanprops={"marker": "o", "markerfacecolor": "red", "markeredgecolor": "black", "markersize": 5}
+            )
+            for patch, color in zip(bp["boxes"], palette):
+                patch.set_facecolor(color)
+            
             ax.set_title(f"Scaling Regime: {s_name}", fontsize=13, fontweight="bold", pad=8)
             ax.set_ylabel("Transformed Value", fontsize=11)
             ax.tick_params(axis="x", rotation=20, labelsize=10)
             if s_name == "Raw (Unscaled)":
                 ax.set_yscale("symlog")
                 ax.set_ylabel("Raw Value (Symmetric Log Scale)", fontsize=11)
-                ax.annotate("Extreme scale disparity:\nArea ~ 10^5 vs SF2 ~ 10^-3",
-                            xy=(0.5, 0.8), xycoords="axes fraction",
-                            fontsize=9, bbox=dict(boxstyle="round,pad=0.3", fc="yellow", alpha=0.3))
+                ax.annotate(
+                    "Extreme scale disparity:\nArea ~ 10^5 vs SF2 ~ 10^-3",
+                    xy=(0.5, 0.8), xycoords="axes fraction",
+                    fontsize=9, bbox=dict(boxstyle="round,pad=0.3", fc="yellow", alpha=0.3)
+                )
             elif s_name == "StandardScaler":
                 ax.set_ylim(-4, 9)
                 ax.axhline(0, color="gray", linestyle="--", alpha=0.6)
@@ -306,8 +331,10 @@ def compare_scalers(df, features=None, output_fig_path="results/figures/fig01_sc
                 ax.set_ylim(-4, 11)
                 ax.axhline(0, color="gray", linestyle="--", alpha=0.6)
                 
-        plt.suptitle("Quantitative Comparison of Feature Scaling Regimes on Dry Bean Morphological Attributes",
-                     fontsize=15, fontweight="bold", y=0.98)
+        plt.suptitle(
+            "Quantitative Comparison of Feature Scaling Regimes on Dry Bean Morphological Attributes",
+            fontsize=15, fontweight="bold", y=0.98
+        )
         plt.tight_layout()
         plt.subplots_adjust(top=0.93)
         plt.savefig(output_fig_path, dpi=300, bbox_inches="tight")
@@ -325,29 +352,37 @@ def plot_class_distribution(df, output_path="results/figures/fig02_class_distrib
     total = len(df)
     
     fig, ax = plt.subplots(figsize=(10, 6), dpi=300)
-    bars = ax.barh(counts.index, counts.values, color=[PALETTE.get(c, "#333333") for c in counts.index],
-                   edgecolor="black", linewidth=0.8, alpha=0.9)
+    bars = ax.barh(
+        counts.index, counts.values, color=[PALETTE.get(c, "#333333") for c in counts.index],
+        edgecolor="black", linewidth=0.8, alpha=0.9
+    )
     
     for bar in bars:
         width = bar.get_width()
         pct = (width / total) * 100
-        ax.text(width + 40, bar.get_y() + bar.get_height() / 2,
-                f"{int(width):,} ({pct:.2f}%)",
-                va="center", ha="left", fontsize=10, fontweight="bold", color="#222222")
+        ax.text(
+            width + 40, bar.get_y() + bar.get_height() / 2,
+            f"{int(width):,} ({pct:.2f}%)",
+            va="center", ha="left", fontsize=10, fontweight="bold", color="#222222"
+        )
                 
-    ax.set_title(f"Class Distribution of UCI Dry Bean Varieties (N = {total:,})",
-                 fontsize=14, fontweight="bold", pad=12)
+    ax.set_title(
+        f"Class Distribution of UCI Dry Bean Varieties (N = {total:,})",
+        fontsize=14, fontweight="bold", pad=12
+    )
     ax.set_xlabel("Number of Grain Instances", fontsize=12, fontweight="bold")
     ax.set_ylabel("Bean Variety (Class)", fontsize=12, fontweight="bold")
     ax.set_xlim(0, max(counts.values) * 1.18)
     ax.grid(axis="x", linestyle="--", alpha=0.6)
     
     dominance_ratio = counts.values[-1] / counts.values[0]
-    ax.annotate(f"Imbalance Ratio (DERMASON / BOMBAY): {dominance_ratio:.2f}:1\n"
-                f"Majority: DERMASON ({counts.values[-1]:,} | {counts.values[-1]/total*100:.1f}%)\n"
-                f"Minority: BOMBAY ({counts.values[0]:,} | {counts.values[0]/total*100:.1f}%)",
-                xy=(0.58, 0.15), xycoords="axes fraction",
-                fontsize=10, bbox=dict(boxstyle="round,pad=0.4", fc="#f8f9fa", ec="#cccccc", lw=1.2))
+    ax.annotate(
+        f"Imbalance Ratio (DERMASON / BOMBAY): {dominance_ratio:.2f}:1\n"
+        f"Majority: DERMASON ({counts.values[-1]:,} | {counts.values[-1]/total*100:.1f}%)\n"
+        f"Minority: BOMBAY ({counts.values[0]:,} | {counts.values[0]/total*100:.1f}%)",
+        xy=(0.58, 0.15), xycoords="axes fraction",
+        fontsize=10, bbox=dict(boxstyle="round,pad=0.4", fc="#f8f9fa", ec="#cccccc", lw=1.2)
+    )
                 
     plt.tight_layout()
     if output_path:
@@ -381,13 +416,17 @@ def plot_feature_distributions(df, features=None, output_path="results/figures/f
         ax.legend(fontsize=8, loc="upper right")
         
         if col in ["Area", "Perimeter", "MajorAxisLength"]:
-            ax.annotate("BOMBAY\nExtreme Tail", xy=(df[col].quantile(0.98), 10),
-                        xytext=(df[col].quantile(0.85), 350),
-                        arrowprops=dict(facecolor="black", shrink=0.05, width=1, headwidth=5),
-                        fontsize=8, fontweight="bold", color="#d62728")
+            ax.annotate(
+                "BOMBAY\nExtreme Tail", xy=(df[col].quantile(0.98), 10),
+                xytext=(df[col].quantile(0.85), 350),
+                arrowprops=dict(facecolor="black", shrink=0.05, width=1, headwidth=5),
+                fontsize=8, fontweight="bold", color="#d62728"
+            )
                         
-    plt.suptitle("Distributions and Skewness of Key Morphological Features Across All Grains",
-                 fontsize=14, fontweight="bold", y=0.98)
+    plt.suptitle(
+        "Distributions and Skewness of Key Morphological Features Across All Grains",
+        fontsize=14, fontweight="bold", y=0.98
+    )
     plt.tight_layout()
     plt.subplots_adjust(top=0.92)
     if output_path:
@@ -410,8 +449,17 @@ def plot_outlier_boxplots_by_class(df, features=None, output_path="results/figur
     
     for i, col in enumerate(features):
         ax = axes[i]
-        sns.boxplot(data=df, x=TARGET_COL, y=col, order=class_order, hue=TARGET_COL,
-                    palette=PALETTE, legend=False, ax=ax, boxprops=dict(alpha=0.85))
+        box_data = [df[df[TARGET_COL] == c][col].dropna().values for c in class_order]
+        bp = ax.boxplot(
+            box_data,
+            tick_labels=class_order,
+            patch_artist=True,
+            showmeans=False,
+            flierprops=dict(marker="o", markersize=3, alpha=0.3, markerfacecolor="gray", markeredgecolor="none")
+        )
+        for patch, c_name in zip(bp["boxes"], class_order):
+            patch.set_facecolor(PALETTE.get(c_name, "#1f77b4"))
+            patch.set_alpha(0.85)
         
         q1 = df[col].quantile(0.25)
         q3 = df[col].quantile(0.75)
@@ -419,27 +467,37 @@ def plot_outlier_boxplots_by_class(df, features=None, output_path="results/figur
         upper_limit = q3 + 1.5 * iqr
         lower_limit = q1 - 1.5 * iqr
         
-        ax.axhline(upper_limit, color="crimson", linestyle="--", linewidth=1.5,
-                   label=f"Global IQR Upper: {upper_limit:.2f}")
+        ax.axhline(
+            upper_limit, color="crimson", linestyle="--", linewidth=1.5,
+            label=f"Global IQR Upper: {upper_limit:.2f}"
+        )
         if lower_limit > df[col].min():
-            ax.axhline(lower_limit, color="darkblue", linestyle=":", linewidth=1.5,
-                       label=f"Global IQR Lower: {lower_limit:.2f}")
+            ax.axhline(
+                lower_limit, color="darkblue", linestyle=":", linewidth=1.5,
+                label=f"Global IQR Lower: {lower_limit:.2f}"
+            )
                        
-        ax.set_title(f"{col}: Class-Stratified Distributions vs Global IQR Thresholds",
-                     fontsize=12, fontweight="bold", pad=8)
+        ax.set_title(
+            f"{col}: Class-Stratified Distributions vs Global IQR Thresholds",
+            fontsize=12, fontweight="bold", pad=8
+        )
         ax.set_xlabel("Bean Class", fontsize=10, fontweight="bold")
         ax.set_ylabel(col, fontsize=10, fontweight="bold")
         ax.legend(fontsize=8, loc="upper left")
         
         if col == "Area":
-            ax.annotate("100% of BOMBAY beans\nfall above Global IQR!\n(Naturally large, not errors)",
-                        xy=(6, 173485.06), xytext=(3.5, 210000),
-                        arrowprops=dict(facecolor="red", shrink=0.08, width=1.5, headwidth=6),
-                        fontsize=9, fontweight="bold", color="crimson",
-                        bbox=dict(boxstyle="round,pad=0.3", fc="#fff3cd", ec="#ffeeba", lw=1))
+            ax.annotate(
+                "100% of BOMBAY beans\nfall above Global IQR.\n(Naturally large, not errors)",
+                xy=(6, 173485.06), xytext=(3.5, 210000),
+                arrowprops=dict(facecolor="red", shrink=0.08, width=1.5, headwidth=6),
+                fontsize=9, fontweight="bold", color="crimson",
+                bbox=dict(boxstyle="round,pad=0.3", fc="#fff3cd", ec="#ffeeba", lw=1)
+            )
                         
-    plt.suptitle("Outlier Diagnosis: Demonstrating Why Blind Global Outlier Removal Destroys Legitimate Biological Classes",
-                 fontsize=14, fontweight="bold", y=0.98)
+    plt.suptitle(
+        "Outlier Diagnosis: Demonstrating Why Blind Global Outlier Removal Destroys Legitimate Biological Classes",
+        fontsize=14, fontweight="bold", y=0.98
+    )
     plt.tight_layout()
     plt.subplots_adjust(top=0.93)
     if output_path:
@@ -457,32 +515,44 @@ def plot_relationship_scatter(df, output_path="results/figures/fig05_relationshi
     class_order = ["DERMASON", "SIRA", "SEKER", "HOROZ", "CALI", "BARBUNYA", "BOMBAY"]
     
     ax1 = axes[0]
-    sns.scatterplot(data=df, x="Area", y="AspectRation", hue=TARGET_COL, hue_order=class_order,
-                    palette=PALETTE, alpha=0.6, s=18, edgecolor="none", ax=ax1)
+    sns.scatterplot(
+        data=df, x="Area", y="AspectRation", hue=TARGET_COL, hue_order=class_order,
+        palette=PALETTE, alpha=0.6, s=18, edgecolor="none", ax=ax1
+    )
     ax1.set_title("Bean Size vs Elongation (Area vs AspectRation)", fontsize=13, fontweight="bold")
     ax1.set_xlabel("Area (Pixels)", fontsize=11, fontweight="bold")
     ax1.set_ylabel("AspectRation (Major / Minor Axis Length)", fontsize=11, fontweight="bold")
     ax1.legend(title="Class", fontsize=9, loc="upper right", framealpha=0.9)
-    ax1.annotate("BOMBAY: Distinct Giant Cluster", xy=(173000, 1.45), xytext=(120000, 2.2),
-                 arrowprops=dict(facecolor="black", shrink=0.05, width=1, headwidth=5),
-                 fontsize=9, fontweight="bold", bbox=dict(boxstyle="round,pad=0.2", fc="white", alpha=0.8))
-    ax1.annotate("SEKER: Round Shape (Low AspectRatio)", xy=(40000, 1.25), xytext=(65000, 1.15),
-                 arrowprops=dict(facecolor="black", shrink=0.05, width=1, headwidth=5),
-                 fontsize=9, fontweight="bold", bbox=dict(boxstyle="round,pad=0.2", fc="white", alpha=0.8))
+    ax1.annotate(
+        "BOMBAY: Distinct Giant Cluster", xy=(173000, 1.45), xytext=(120000, 2.2),
+        arrowprops=dict(facecolor="black", shrink=0.05, width=1, headwidth=5),
+        fontsize=9, fontweight="bold", bbox=dict(boxstyle="round,pad=0.2", fc="white", alpha=0.8)
+    )
+    ax1.annotate(
+        "SEKER: Round Shape (Low AspectRatio)", xy=(40000, 1.25), xytext=(65000, 1.15),
+        arrowprops=dict(facecolor="black", shrink=0.05, width=1, headwidth=5),
+        fontsize=9, fontweight="bold", bbox=dict(boxstyle="round,pad=0.2", fc="white", alpha=0.8)
+    )
                  
     ax2 = axes[1]
-    sns.scatterplot(data=df, x="MajorAxisLength", y="MinorAxisLength", hue=TARGET_COL, hue_order=class_order,
-                    palette=PALETTE, alpha=0.6, s=18, edgecolor="none", ax=ax2)
+    sns.scatterplot(
+        data=df, x="MajorAxisLength", y="MinorAxisLength", hue=TARGET_COL, hue_order=class_order,
+        palette=PALETTE, alpha=0.6, s=18, edgecolor="none", ax=ax2
+    )
     ax2.set_title("Dimensional Scaling: MajorAxisLength vs MinorAxisLength", fontsize=13, fontweight="bold")
     ax2.set_xlabel("MajorAxisLength (Pixels)", fontsize=11, fontweight="bold")
     ax2.set_ylabel("MinorAxisLength (Pixels)", fontsize=11, fontweight="bold")
     ax2.legend(title="Class", fontsize=9, loc="upper left", framealpha=0.9)
-    ax2.annotate("Overlap Zone:\nSIRA & DERMASON", xy=(260, 185), xytext=(320, 130),
-                 arrowprops=dict(facecolor="black", shrink=0.05, width=1, headwidth=5),
-                 fontsize=9, fontweight="bold", bbox=dict(boxstyle="round,pad=0.2", fc="#fff3cd", ec="#ffeeba"))
+    ax2.annotate(
+        "Overlap Zone:\nSIRA and DERMASON", xy=(260, 185), xytext=(320, 130),
+        arrowprops=dict(facecolor="black", shrink=0.05, width=1, headwidth=5),
+        fontsize=9, fontweight="bold", bbox=dict(boxstyle="round,pad=0.2", fc="#fff3cd", ec="#ffeeba")
+    )
                  
-    plt.suptitle("Bivariate Feature Relationships Revealing Class Separability and Morphological Overlap Zones",
-                 fontsize=14, fontweight="bold", y=0.99)
+    plt.suptitle(
+        "Bivariate Feature Relationships Revealing Class Separability and Morphological Overlap Zones",
+        fontsize=14, fontweight="bold", y=0.99
+    )
     plt.tight_layout()
     plt.subplots_adjust(top=0.91)
     if output_path:
@@ -504,11 +574,15 @@ def analyze_correlations_and_vif(df, features=None, output_fig_path="results/fig
         os.makedirs(os.path.dirname(output_fig_path), exist_ok=True)
         fig, ax = plt.subplots(figsize=(14, 11), dpi=300)
         mask = np.triu(np.ones_like(corr_matrix, dtype=bool))
-        sns.heatmap(corr_matrix, mask=mask, annot=True, fmt=".2f", cmap="coolwarm", vmin=-1.0, vmax=1.0,
-                    linewidths=0.5, cbar_kws={"shrink": 0.8, "label": "Pearson Correlation Coefficient (r)"},
-                    ax=ax, annot_kws={"size": 8})
-        ax.set_title("Pearson Correlation Matrix Across All 16 Morphological Dry Bean Attributes",
-                     fontsize=14, fontweight="bold", pad=14)
+        sns.heatmap(
+            corr_matrix, mask=mask, annot=True, fmt=".2f", cmap="coolwarm", vmin=-1.0, vmax=1.0,
+            linewidths=0.5, cbar_kws={"shrink": 0.8, "label": "Pearson Correlation Coefficient (r)"},
+            ax=ax, annot_kws={"size": 8}
+        )
+        ax.set_title(
+            "Pearson Correlation Matrix Across All 16 Morphological Dry Bean Attributes (Train Split)",
+            fontsize=14, fontweight="bold", pad=14
+        )
         plt.tight_layout()
         plt.savefig(output_fig_path, dpi=300, bbox_inches="tight")
         pdf_path = output_fig_path.replace(".png", ".pdf")
@@ -542,7 +616,7 @@ def analyze_correlations_and_vif(df, features=None, output_fig_path="results/fig
         X_rest = X_s.drop(columns=[col])
         reg = LinearRegression().fit(X_rest, y_col)
         r2 = reg.score(X_rest, y_col)
-        vifs[col] = 1.0 / (1.0 - r2) if r2 < 1.0 else np.inf
+        vifs[col] = float(1.0 / (1.0 - r2)) if r2 < 1.0 else np.inf
     vif_series = pd.Series(vifs).sort_values(ascending=False)
     vif_df = pd.DataFrame({"Feature": vif_series.index, "VIF": vif_series.values.round(2)})
     
@@ -559,40 +633,76 @@ def rank_features(df, features=None, target_col=TARGET_COL, output_table_path="r
     f_vals, p_vals = f_classif(X, y)
     mi_vals = mutual_info_classif(X, y, random_state=RANDOM_STATE)
     
-    corr_abs = X.corr().abs()
-    dropped_corr = set()
-    for i in range(len(features)):
-        c1 = features[i]
-        if c1 in dropped_corr:
-            continue
-        for j in range(i + 1, len(features)):
-            c2 = features[j]
-            if c2 in dropped_corr:
-                continue
-            if corr_abs.loc[c1, c2] >= 0.90:
-                dropped_corr.add(c2)
-                
-    summary_rows = []
-    for i, col in enumerate(features):
-        summary_rows.append({
-            "Feature": col,
-            "ANOVA_F_statistic": round(float(f_vals[i]), 2),
-            "ANOVA_p_value": float(p_vals[i]),
-            "Mutual_Information": round(float(mi_vals[i]), 4),
-            "Retained_in_Correlation_Pruning_r90": "Kept" if col not in dropped_corr else "Dropped (Collinear)"
-        })
-    rank_df = pd.DataFrame(summary_rows)
-    rank_df["ANOVA_Rank"] = rank_df["ANOVA_F_statistic"].rank(ascending=False).astype(int)
-    rank_df["MI_Rank"] = rank_df["Mutual_Information"].rank(ascending=False).astype(int)
-    rank_df = rank_df.sort_values(by="ANOVA_Rank").reset_index(drop=True)
+    f_series = pd.Series(f_vals, index=features)
+    mi_series = pd.Series(mi_vals, index=features)
+    f_ranks = f_series.rank(ascending=False, method="min").astype(int)
+    mi_ranks = mi_series.rank(ascending=False, method="min").astype(int)
+    combined_scores = (f_ranks + mi_ranks) / 2.0
     
-    selected_subset = [c for c in features if c not in dropped_corr]
+    ranking_df = pd.DataFrame({
+        "Feature": features,
+        "ANOVA_F_statistic": f_series.values,
+        "ANOVA_p_value": p_vals,
+        "Mutual_Information": mi_series.values,
+        "ANOVA_Rank": f_ranks.values,
+        "MI_Rank": mi_ranks.values,
+        "Combined_Rank_Score": combined_scores.values
+    })
+    ranking_df = ranking_df.sort_values(by=["Combined_Rank_Score", "Mutual_Information"], ascending=[True, False]).reset_index(drop=True)
+    
+    corr_tr = X.corr(method="pearson").abs()
+    
+    selected_subset = []
+    reasons = {}
+    
+    for _, row in ranking_df.iterrows():
+        f = row["Feature"]
+        conflict = None
+        max_r = 0.0
+        for s in selected_subset:
+            r = float(corr_tr.loc[f, s])
+            if r >= 0.90:
+                if r > max_r:
+                    max_r = r
+                    conflict = s
+        if conflict is None:
+            selected_subset.append(f)
+            reasons[f] = "Kept (Relevance-Selected)"
+        else:
+            reasons[f] = f"Dropped (Collinear with {conflict}, |r|={max_r:.4f})"
+            
+    ranking_df["Selection_Status"] = ranking_df["Feature"].map(reasons)
+    
+    scaler = StandardScaler()
+    X_s = pd.DataFrame(scaler.fit_transform(X), columns=features)
+    vifs_full = {}
+    for col in features:
+        y_col = X_s[col]
+        X_rest = X_s.drop(columns=[col])
+        reg = LinearRegression().fit(X_rest, y_col)
+        r2 = reg.score(X_rest, y_col)
+        vifs_full[col] = float(1.0 / (1.0 - r2)) if r2 < 1.0 else np.inf
+    ranking_df["Full_16_VIF"] = ranking_df["Feature"].map(vifs_full).round(2)
+    
+    X_sel = X[selected_subset]
+    X_sel_s = pd.DataFrame(scaler.fit_transform(X_sel), columns=selected_subset)
+    vifs_sel = {}
+    for col in selected_subset:
+        y_col = X_sel_s[col]
+        X_rest = X_sel_s.drop(columns=[col])
+        reg = LinearRegression().fit(X_rest, y_col)
+        r2 = reg.score(X_rest, y_col)
+        vifs_sel[col] = float(1.0 / (1.0 - r2)) if r2 < 1.0 else np.inf
+    ranking_df["Pruned_Subset_VIF"] = ranking_df["Feature"].map(vifs_sel).round(2)
+    
+    ranking_df["ANOVA_F_statistic"] = ranking_df["ANOVA_F_statistic"].round(2)
+    ranking_df["Mutual_Information"] = ranking_df["Mutual_Information"].round(4)
     
     if output_table_path:
         os.makedirs(os.path.dirname(output_table_path), exist_ok=True)
-        rank_df.to_csv(output_table_path, index=False)
+        ranking_df.to_csv(output_table_path, index=False)
         
-    return rank_df, selected_subset
+    return ranking_df, selected_subset
 
 
 def run_pca_analysis(df, features=None, target_col=TARGET_COL,
@@ -646,7 +756,7 @@ def run_pca_analysis(df, features=None, target_col=TARGET_COL,
         ax1.plot(x_ticks, cum_evr * 100, color="#d62728", marker="o", linewidth=2, label="Cumulative Variance (%)")
         ax1.axhline(90, color="green", linestyle="--", alpha=0.7, label="90% Variance Threshold (k=4)")
         ax1.axhline(95, color="purple", linestyle=":", alpha=0.7, label="95% Variance Threshold (k=4)")
-        ax1.set_title("PCA Scree Plot & Cumulative Explained Variance", fontsize=13, fontweight="bold")
+        ax1.set_title("PCA Scree Plot and Cumulative Explained Variance (Train Split)", fontsize=13, fontweight="bold")
         ax1.set_xlabel("Principal Component Index", fontsize=11, fontweight="bold")
         ax1.set_ylabel("Variance Explained (%)", fontsize=11, fontweight="bold")
         ax1.set_xticks(list(x_ticks))
@@ -661,18 +771,24 @@ def run_pca_analysis(df, features=None, target_col=TARGET_COL,
             TARGET_COL: df[target_col].values
         })
         class_order = ["DERMASON", "SIRA", "SEKER", "HOROZ", "CALI", "BARBUNYA", "BOMBAY"]
-        sns.scatterplot(data=pca_proj_df, x="PC1", y="PC2", hue=TARGET_COL, hue_order=class_order,
-                        palette=PALETTE, alpha=0.5, s=16, edgecolor="none", ax=ax2)
-        ax2.set_title(f"2D PCA Projection (PC1: {evr[0]*100:.1f}% + PC2: {evr[1]*100:.1f}% = {cum_evr[1]*100:.1f}%)",
-                      fontsize=13, fontweight="bold")
+        sns.scatterplot(
+            data=pca_proj_df, x="PC1", y="PC2", hue=TARGET_COL, hue_order=class_order,
+            palette=PALETTE, alpha=0.5, s=16, edgecolor="none", ax=ax2
+        )
+        ax2.set_title(
+            f"2D PCA Projection (PC1: {evr[0]*100:.1f}% + PC2: {evr[1]*100:.1f}% = {cum_evr[1]*100:.1f}%)",
+            fontsize=13, fontweight="bold"
+        )
         ax2.set_xlabel(f"PC1 ({evr[0]*100:.1f}% Variance Explained)", fontsize=11, fontweight="bold")
         ax2.set_ylabel(f"PC2 ({evr[1]*100:.1f}% Variance Explained)", fontsize=11, fontweight="bold")
         ax2.legend(title="Class", fontsize=9, loc="upper right", framealpha=0.9)
         ax2.axvline(0, color="gray", linestyle=":", alpha=0.5)
         ax2.axhline(0, color="gray", linestyle=":", alpha=0.5)
         
-        plt.suptitle("Principal Component Analysis (PCA): Dimensionality Compression and 2D Cluster Separation",
-                     fontsize=14, fontweight="bold", y=0.99)
+        plt.suptitle(
+            "Principal Component Analysis (PCA): Dimensionality Compression and 2D Cluster Separation",
+            fontsize=14, fontweight="bold", y=0.99
+        )
         plt.tight_layout()
         plt.subplots_adjust(top=0.91)
         plt.savefig(output_fig_path, dpi=300, bbox_inches="tight")
@@ -714,7 +830,8 @@ def build_and_save_metrics_summary(raw_audit, clean_audit, num_summary, class_di
             "duplicate_rows_dropped": raw_audit["duplicate_drop_count"],
             "duplicate_class_breakdown": raw_audit["duplicate_class_breakdown"],
             "cleaned_instances": clean_audit["total_records"],
-            "domain_checks_all_valid": True,
+            "domain_checks": clean_audit["domain_checks"],
+            "domain_checks_all_valid": clean_audit["domain_checks_all_valid"],
             "area_upper_threshold": clean_audit["area_upper_threshold"],
             "bombay_total_instances": raw_audit["bombay_total"],
             "bombay_area_outliers_count": raw_audit["bombay_area_outliers"],
@@ -722,6 +839,10 @@ def build_and_save_metrics_summary(raw_audit, clean_audit, num_summary, class_di
             "area_outliers_total": raw_audit["area_outliers_total"],
             "area_outliers_by_class": raw_audit["area_outliers_by_class"],
             "range_ratio_area_to_shapefactor2": round(raw_audit["range_ratio_area_to_shapefactor2"], 2),
+            "range_ratio_convex_to_shapefactor2": round(raw_audit["range_ratio_convex_to_shapefactor2"], 2),
+            "minmax_area_pct_le_35_overall": round(clean_audit["minmax_area_pct_le_35_overall"], 2),
+            "minmax_area_pct_le_08_overall": round(clean_audit["minmax_area_pct_le_08_overall"], 2),
+            "minmax_area_pct_le_35_non_bombay": round(clean_audit["minmax_area_pct_le_35_non_bombay"], 2),
             "solidity_variance": clean_audit["solidity_variance"],
             "shapefactor4_variance": clean_audit["shapefactor4_variance"]
         },
@@ -730,7 +851,8 @@ def build_and_save_metrics_summary(raw_audit, clean_audit, num_summary, class_di
         "scaling_disparity": {
             "raw_max_range": float(raw_audit["audit_table"]["Range"].max()),
             "raw_min_range": float(raw_audit["audit_table"]["Range"].min()),
-            "raw_scale_gap_ratio": round(float(raw_audit["audit_table"]["Range"].max() / raw_audit["audit_table"]["Range"].min()), 2)
+            "range_ratio_area_to_shapefactor2": round(raw_audit["range_ratio_area_to_shapefactor2"], 2),
+            "range_ratio_convex_to_shapefactor2": round(raw_audit["range_ratio_convex_to_shapefactor2"], 2)
         },
         "multicollinearity": {
             "high_correlation_pairs_count_ge_90": len(high_corr_df),
@@ -762,7 +884,7 @@ def build_and_save_metrics_summary(raw_audit, clean_audit, num_summary, class_di
 
 def run_pipeline():
     print("=" * 70)
-    print("CSE477 Group 10 - Wave 1 Data Mining Stress Test Pipeline")
+    print("CSE477 Group 10: Data Mining Analysis Pipeline")
     print("=" * 70)
     
     print("\n[Step 1/8] Loading raw dataset...")
@@ -776,13 +898,14 @@ def run_pipeline():
     print(f"  Duplicate rows to drop: {raw_audit['duplicate_drop_count']} (all {raw_audit['duplicate_class_breakdown']})")
     print(f"  Total BOMBAY beans flagged as Area outliers: {raw_audit['bombay_area_outliers']}/{raw_audit['bombay_total']} (100.0%)")
     print(f"  Range ratio Area vs ShapeFactor2: {raw_audit['range_ratio_area_to_shapefactor2']:,.1f}x")
+    print(f"  Range ratio ConvexArea vs ShapeFactor2: {raw_audit['range_ratio_convex_to_shapefactor2']:,.1f}x")
     
     print("\n[Step 3/8] Cleaning dataset and saving baseline...")
     df_clean = clean_dataset(df_raw, "data/cleaned/dry_bean_cleaned.csv")
     clean_audit = audit_data_quality(df_clean)
     print(f"  Saved clean dataset to data/cleaned/dry_bean_cleaned.csv with shape: {df_clean.shape}")
     
-    print("\n[Step 4/8] Computing summary statistics tables...")
+    print("\n[Step 4/8] Computing summary statistics tables and stratified split...")
     os.makedirs("results/tables", exist_ok=True)
     num_summary = compute_numerical_summary(df_clean)
     num_summary.to_csv("results/tables/numerical_summary.csv", index=False)
@@ -792,39 +915,44 @@ def run_pipeline():
     
     class_means = compute_per_class_means(df_clean)
     class_means.to_csv("results/tables/per_class_means.csv", index=False)
-    print("  Saved numerical_summary.csv, class_distribution.csv, and per_class_means.csv")
     
-    print("\n[Step 5/8] Comparing scaling regimes & generating Figure 01...")
+    train_df, test_df = train_test_split(
+        df_clean, test_size=0.20, stratify=df_clean[TARGET_COL], random_state=RANDOM_STATE
+    )
+    print("  Saved numerical_summary.csv, class_distribution.csv, and per_class_means.csv")
+    print(f"  Train split shape: {train_df.shape}, Test split shape: {test_df.shape}")
+    
+    print("\n[Step 5/8] Comparing scaling regimes and generating Figure 01...")
     scaler_table, _ = compare_scalers(df_clean, output_fig_path="results/figures/fig01_scaling_comparison.png")
     scaler_table.to_csv("results/tables/scaler_comparison.csv", index=False)
-    print("  Saved fig01_scaling_comparison.png & scaler_comparison.csv")
+    print("  Saved fig01_scaling_comparison.png and scaler_comparison.csv")
     
     print("\n[Step 6/8] Generating EDA Figures 02, 03, 04, 05...")
     plot_class_distribution(df_clean, "results/figures/fig02_class_distribution.png")
     plot_feature_distributions(df_clean, output_path="results/figures/fig03_feature_distributions.png")
     plot_outlier_boxplots_by_class(df_clean, output_path="results/figures/fig04_outlier_boxplots_by_class.png")
     plot_relationship_scatter(df_clean, "results/figures/fig05_relationship_scatter.png")
-    print("  Saved fig02_class_distribution.png, fig03_feature_distributions.png, fig04_outlier_boxplots_by_class.png, fig05_relationship_scatter.png")
+    print("  Saved fig02, fig03, fig04, and fig05 figures")
     
-    print("\n[Step 7/8] Analyzing Multicollinearity & Feature Selection (Figure 06)...")
+    print("\n[Step 7/8] Analyzing Multicollinearity and Train-Only Feature Selection (Figure 06)...")
     corr_mat, high_corr_df, vif_df = analyze_correlations_and_vif(
-        df_clean,
+        train_df,
         output_fig_path="results/figures/fig06_correlation_heatmap.png",
         output_table_path="results/tables/high_correlation_pairs.csv"
     )
     vif_df.to_csv("results/tables/vif_summary.csv", index=False)
     
     rank_df, selected_subset = rank_features(
-        df_clean,
+        train_df,
         output_table_path="results/tables/feature_selection_summary.csv"
     )
-    print(f"  High correlation pairs (|r| >= 0.90): {len(high_corr_df)}")
+    print(f"  Train split collinear pairs (|r| >= 0.90): {len(high_corr_df)}")
     print(f"  Selected pruned 8-feature subset: {selected_subset}")
     print("  Saved fig06_correlation_heatmap.png, high_correlation_pairs.csv, vif_summary.csv, and feature_selection_summary.csv")
     
-    print("\n[Step 8/8] Performing Principal Component Analysis (Figure 07)...")
+    print("\n[Step 8/8] Performing Train-Only Principal Component Analysis (Figure 07)...")
     pca_summary, loadings_df, thresholds, _ = run_pca_analysis(
-        df_clean,
+        train_df,
         output_fig_path="results/figures/fig07_pca_scree_and_projection.png",
         output_table_path="results/tables/pca_loadings.csv"
     )
@@ -845,36 +973,9 @@ def run_pipeline():
     )
     print("  Saved results/tables/metrics_summary.json")
     print("\n" + "=" * 70)
-    print("Wave 1 Pipeline Executed Successfully with Zero Errors!")
+    print("Pipeline Execution Completed.")
     print("=" * 70)
 
 
 if __name__ == "__main__":
     run_pipeline()
-
-try:
-    from src.stress_tests import (
-        analyze_similarity_and_distances,
-        plot_similarity_distance_comparison,
-        run_kmeans_sweep,
-        plot_kmeans_elbow_silhouette,
-        run_clustering_comparison,
-        plot_clustering_comparison_pca,
-        train_and_evaluate_classifiers,
-        plot_classification_results,
-        mine_morphological_association_rules,
-        plot_association_rules,
-        run_stress_test_missing_data,
-        plot_stress_test_missing_data,
-        run_stress_test_outliers,
-        plot_stress_test_outliers,
-        run_stress_test_scaling,
-        plot_stress_test_scaling,
-        run_stress_test_feature_reduction,
-        plot_stress_test_feature_reduction,
-        build_master_comparative_table,
-        merge_metrics_summary,
-    )
-except ImportError:
-    pass
-
