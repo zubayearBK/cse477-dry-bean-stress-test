@@ -382,7 +382,7 @@ Rather than pruning in arbitrary column order, we rank features by their combine
 \subsection{Train-Only Principal Component Analysis}
 \label{subsec:pca}
 
-Principal Component Analysis fit strictly on standardized \texttt{train\_df} ($10{,}834$ rows) concentrates variance into two physical axes: PC1 captures $55.54\%$ of variance (dominated by grain size metrics \texttt{MajorAxisLength}, \texttt{Perimeter}, \texttt{EquivDiameter}, \texttt{ConvexArea}, and \texttt{Area}), while PC2 captures $26.35\%$ (contrasting circularity and width against elongation). Together, PC1 and PC2 retain $81.90\%$, and $4$ components capture $95.04\%$ (Figure~\ref{fig:pca_scree}).
+Principal Component Analysis fit strictly on standardized \texttt{train\_df} ($10{,}834$ rows) concentrates variance into two physical axes: PC1 captures $55.54\%$ of variance (dominated by grain size metrics \texttt{MajorAxisLength}, \texttt{Perimeter}, \texttt{EquivDiameter}, \texttt{ConvexArea}, and \texttt{Area}), while PC2 captures $26.35\%$ (contrasting circularity and width against elongation). Together, PC1 and PC2 retain $81.90\%$, and $4$ components capture $95.04\%$ (Figure~\ref{fig:pca_scree}). However, because every principal component is a dense linear combination of all $16$ attributes, PCA sacrifices physical interpretability and still requires collecting all $16$ raw sensor measurements at deployment, unlike the $7$-feature $\text{VIF} \le 10$ subset.
 
 \begin{figure}[htbp]
     \centering
@@ -400,7 +400,37 @@ Principal Component Analysis fit strictly on standardized \texttt{train\_df} ($1
 \subsection{Univariate Distributions and Skewness}
 \label{subsec:univariate_eda}
 
-Figure~\ref{fig:feat_dist} displays empirical densities across six key descriptors. Dimensional attributes (\texttt{Area} skewness $+2.95$, \texttt{Perimeter} $+1.63$, \texttt{MajorAxisLength} $+1.37$) are strongly right-skewed due to the secondary \texttt{BOMBAY} hump above $150{,}000$ pixels, while \texttt{Solidity} (skewness $-2.55$, variance $2.16\times 10^{-5}$) clusters tightly near $0.99$.
+Table~\ref{tab:numerical_summary} provides univariate descriptive statistics (mean, median, standard deviation, minimum, maximum, and skewness) across all $16$ cleaned morphological attributes ($N = 13{,}543$), and Figure~\ref{fig:feat_dist} displays empirical densities across six representative descriptors. Dimensional attributes exhibit pronounced positive skewness (\texttt{Area} $+2.95$, \texttt{ConvexArea} $+2.94$, \texttt{MinorAxisLength} $+2.23$, \texttt{EquivDiameter} $+1.95$, \texttt{Perimeter} $+1.63$, \texttt{MajorAxisLength} $+1.37$) with means shifted substantially above medians due to the secondary \texttt{BOMBAY} subpopulation above $150{,}000$ pixels. In contrast, bounded hull-regularity metrics cluster near $1.0$ with strong negative skewness and tiny spread (\texttt{ShapeFactor4} $-2.76$, SD $0.0043$; \texttt{Solidity} $-2.55$, SD $0.0047$), whereas \texttt{Compactness} ($+0.04$) and \texttt{AspectRation} ($+0.59$) remain comparatively balanced across the circular-to-elongated cultivar spectrum.
+
+\begin{table}[htbp]
+    \centering
+    \scriptsize
+    \caption{Descriptive Statistics Across All $16$ Cleaned Morphological Attributes ($N = 13{,}543$).}
+    \label{tab:numerical_summary}
+    \setlength{\tabcolsep}{4.0pt}
+    \begin{tabularx}{\linewidth}{@{} >{\raggedright\arraybackslash}X rrrrrr @{}}
+        \toprule
+        \textbf{Feature} & \textbf{Mean} & \textbf{Median} & \textbf{Std Dev} & \textbf{Min} & \textbf{Max} & \textbf{Skewness} \\
+        \midrule
+        \texttt{Area} & $53{,}048.46$ & $44{,}580.00$ & $29{,}392.44$ & $20{,}420.00$ & $254{,}616.00$ & $+2.9471$ \\
+        \texttt{Perimeter} & $854.9934$ & $793.8960$ & $214.7227$ & $524.7360$ & $1{,}985.3700$ & $+1.6280$ \\
+        \texttt{MajorAxisLength} & $319.8956$ & $296.4046$ & $85.8093$ & $183.6012$ & $738.8602$ & $+1.3658$ \\
+        \texttt{MinorAxisLength} & $202.3653$ & $192.4911$ & $45.0516$ & $122.5127$ & $460.1985$ & $+2.2320$ \\
+        \texttt{AspectRation} & $1.5811$ & $1.5499$ & $0.2452$ & $1.0249$ & $2.4303$ & $+0.5890$ \\
+        \texttt{Eccentricity} & $0.7503$ & $0.7640$ & $0.0919$ & $0.2190$ & $0.9114$ & $-1.0649$ \\
+        \texttt{ConvexArea} & $53{,}767.99$ & $45{,}122.00$ & $29{,}844.25$ & $20{,}684.00$ & $263{,}261.00$ & $+2.9361$ \\
+        \texttt{EquivDiameter} & $253.0341$ & $238.2457$ & $59.3077$ & $161.2438$ & $569.3744$ & $+1.9473$ \\
+        \texttt{Extent} & $0.7498$ & $0.7599$ & $0.0489$ & $0.5553$ & $0.8662$ & $-0.8957$ \\
+        \texttt{Solidity} & $0.9872$ & $0.9883$ & $0.0047$ & $0.9192$ & $0.9947$ & $-2.5469$ \\
+        \texttt{roundness} & $0.8737$ & $0.8835$ & $0.0594$ & $0.4896$ & $0.9907$ & $-0.6487$ \\
+        \texttt{Compactness} & $0.8004$ & $0.8015$ & $0.0615$ & $0.6406$ & $0.9873$ & $+0.0363$ \\
+        \texttt{ShapeFactor1} & $0.0066$ & $0.0066$ & $0.0011$ & $0.0028$ & $0.0105$ & $-0.5304$ \\
+        \texttt{ShapeFactor2} & $0.0017$ & $0.0017$ & $0.0006$ & $0.0006$ & $0.0037$ & $+0.2943$ \\
+        \texttt{ShapeFactor3} & $0.6443$ & $0.6424$ & $0.0987$ & $0.4103$ & $0.9748$ & $+0.2428$ \\
+        \texttt{ShapeFactor4} & $0.9951$ & $0.9964$ & $0.0043$ & $0.9477$ & $0.9997$ & $-2.7601$ \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
 
 \begin{figure}[htbp]
     \centering
@@ -476,7 +506,7 @@ To avoid single-split variance, all four stress tests run across $10$ seeds ($\{
     \item \textbf{SRQ1 (MCAR Missingness, $0\%$--$30\%$):} Each \texttt{(seed, fraction)} draws paired MCAR masks (preventing all-NaN rows) shared identically between \texttt{SimpleImputer(strategy="median")} and an exact \texttt{nan\_euclidean} $k$-NN imputer ($k=5$) fit on all $10{,}834$ standardized training donors. Graceful degradation is pre-defined as a Macro-F1 drop of at most $0.02$ below the clean baseline.
     \item \textbf{SRQ2 ($+8\sigma$ Outliers, $0\%$--$20\%$):} Injects $+8\sigma$ spikes onto $3$ random features per corrupted row under two explicit regimes: \textbf{Train-Only} (corrupted train, clean test) and \textbf{Train+Test} (deployment sensor spikes on both splits), plus full-data $k$-Means and DBSCAN.
     \item \textbf{SRQ3 (Scaling Sensitivity):} Evaluates Raw, StandardScaler, MinMaxScaler, and RobustScaler across clean data and $10\%$ Train+Test outliers.
-    \item \textbf{SRQ4 (Dimensionality Compression):} Evaluates $16$ full features, the per-seed train-only relevance-pruned $8$-feature subset (dynamic VIF computed per seed), $4$-component PCA, and $2$-component PCA.
+    \item \textbf{SRQ4 (Dimensionality Compression):} Evaluates $16$ full features, the per-seed two-stage pruned $7$-feature subset ($|r| < 0.90$ then iterative $\text{VIF} \le 10$ computed per seed), $4$-component PCA, and $2$-component PCA.
 \end{enumerate}
 
 % ==============================================================================
@@ -521,7 +551,7 @@ Table~\ref{tab:similarity} and Figure~\ref{fig:dist_comp} summarize nearest-neig
 \subsection{Full-Data Clustering and DBSCAN Parameter Justification}
 \label{subsec:res_clustering}
 
-Table~\ref{tab:clustering} evaluates all three clustering methods on the exact same $N = 13{,}543$ standardized observations. Hierarchical Ward ($k=7$) achieves the highest external agreement ($\text{ARI} = 0.6749$, $\text{NMI} = 0.7306$), closely matching $k$-Means ($\text{ARI} = 0.6669$, $\text{NMI} = 0.7124$, Silhouette $= 0.3088$). In Figure~\ref{fig:kmeans_elbow}, $k$-Means inertia falls from $129{,}194.02$ ($k=2$) to $48{,}671.46$ ($k=7$) while Silhouette peaks at $0.4017$ ($k=3$).
+Table~\ref{tab:clustering} evaluates all three clustering methods on the exact same $N = 13{,}543$ standardized observations. Hierarchical Ward ($k=7$) achieves the highest external agreement ($\text{ARI} = 0.6749$, $\text{NMI} = 0.7306$), closely matching $k$-Means ($\text{ARI} = 0.6669$, $\text{NMI} = 0.7124$, Silhouette $= 0.3088$). In Figure~\ref{fig:kmeans_elbow}, $k$-Means inertia falls from $129{,}194.02$ ($k=2$) to $48{,}671.46$ ($k=7$) while Silhouette peaks at $0.4017$ ($k=3$), where grains coalesce into small, medium-elongated, and giant size bands; we evaluate clustering at $k=7$ to test alignment against the seven biological cultivars. Across the $k=7$ centroids, Cluster 3 ($n=520$, mean \texttt{Area} $173{,}668$) isolates \texttt{BOMBAY}, Cluster 5 ($n=2{,}033$, \texttt{Compactness} $0.900$, \texttt{roundness} $0.947$) matches circular \texttt{SEKER}, Cluster 2 ($n=1{,}702$, \texttt{AspectRation} $2.04$) matches elongated \texttt{HOROZ}, Cluster 0 ($n=3{,}158$, \texttt{Area} $31{,}547$) captures small \texttt{DERMASON}, Cluster 6 ($n=3{,}112$, \texttt{Area} $44{,}455$) sits in the \texttt{SIRA}/\texttt{DERMASON} overlap zone, and Clusters 4 ($n=2{,}479$) and 1 ($n=539$, lower \texttt{Solidity} $0.973$) partition large \texttt{CALI} and \texttt{BARBUNYA} seeds.
 
 Figure~\ref{fig:dbscan_grid} provides the empirical justification for DBSCAN hyperparameters ($\varepsilon = 1.5$, $\text{min\_samples} = 10$). The $k$-distance curves show a distinct elbow in $\varepsilon \in [1.2, 1.5]$. Across the $18$-point parameter grid, $\varepsilon = 1.5, \text{min\_samples} = 10$ limits discarded noise to $1.71\%$ ($231$ grains) and separates $487$ pure \texttt{BOMBAY} beans into Cluster 1 while merging the other six cultivars into Cluster 0 ($\text{ARI} = 0.0343$, Figure~\ref{fig:clustering_pca}). Tightening to $\varepsilon = 0.8, \text{min\_samples} = 32$ raises ARI to $0.2702$ only by labeling $32.60\%$ ($4{,}415$ valid beans) as noise.
 
@@ -622,7 +652,7 @@ Every model classifies \texttt{BOMBAY} perfectly ($1.0000$ F1), whereas \texttt{
 \subsection{Morphological Class Association Rules}
 \label{subsec:res_association}
 
-FP-Growth mined $8{,}508$ Class Association Rules ($\text{max\_len}=4$). Table~\ref{tab:assoc_rules} and Figure~\ref{fig:assoc_scatter} report the highest-lift rule per cultivar. \texttt{BARBUNYA} achieves top lift ($10.1376$, confidence $0.9896$), whereas \texttt{DERMASON} hits $1.0000$ confidence with lift capped at $3.8192$ ($1 / 0.2618$) due to its high prevalence.
+FP-Growth mined $8{,}508$ Class Association Rules ($\text{max\_len}=4$). Table~\ref{tab:assoc_rules} and Figure~\ref{fig:assoc_scatter} report the highest-lift rule per cultivar. Because $\text{minsup} = 0.02$ requires at least $271$ supporting beans per rule, all mined rules reflect frequent morphological combinations rather than rare anomalies. Five cultivars achieve high reliability with top-rule confidences between $0.8627$ (\texttt{CALI}) and $1.0000$ (\texttt{DERMASON}), confirming that discretized trait conjunctions are practically useful for transparent sorting rules. \texttt{BARBUNYA} achieves top lift ($10.1376$, confidence $0.9896$), whereas \texttt{DERMASON} hits $1.0000$ confidence with lift capped at $3.8192$ ($1 / 0.2618$) due to its high prevalence. Conversely, \texttt{BOMBAY}'s top-lift rule ($\text{Lift} = 8.9405$) exhibits low confidence ($0.3446$) because equal-frequency tertile discretization forces the top $33.3\%$ of \texttt{Perimeter} rows into \texttt{High}, mixing the small $3.85\%$ \texttt{BOMBAY} population with larger \texttt{CALI} and \texttt{BARBUNYA} beans.
 
 \begin{table}[htbp]
     \centering
@@ -734,8 +764,8 @@ Table~\ref{tab:master_comparison} synthesizes $10$-seed degradation drops relati
     \scriptsize
     \caption{Master 10-Seed Comparative Analysis Matrix Across Paradigms.}
     \label{tab:master_comparison}
-    \setlength{\tabcolsep}{2.0pt}
-    \begin{tabularx}{\linewidth}{@{} >{\raggedright\arraybackslash}p{2.35cm} ccccccc >{\raggedright\arraybackslash}X @{}}
+    \setlength{\tabcolsep}{3.0pt}
+    \begin{tabularx}{\linewidth}{@{} >{\raggedright\arraybackslash}p{2.25cm} ccccccc >{\raggedright\arraybackslash}X @{}}
         \toprule
         \textbf{Model Algorithm} & \shortstack{\textbf{Clean}\\\textbf{F1}} & \shortstack{\textbf{30\%}\\\textbf{(Med)}} & \shortstack{\textbf{30\%}\\\textbf{(KNN)}} & \shortstack{\textbf{20\% Out}\\\textbf{(Tr)}} & \shortstack{\textbf{20\% Out}\\\textbf{(Tr+Te)}} & \shortstack{\textbf{Raw}\\\textbf{Drop}} & \shortstack{\textbf{Pruned-7}\\\textbf{Diff}} & \textbf{Primary Vulnerability and Optimal Use} \\
         \midrule
@@ -747,7 +777,7 @@ Table~\ref{tab:master_comparison} synthesizes $10$-seed degradation drops relati
     \end{tabularx}
 \end{table}
 
-Decision Trees preserve rank order under strictly monotonic scalings ($0.0002$ drop on Raw inputs) and isolate $+8\sigma$ spikes in extreme leaves ($0.0145$ Train+Test drop). Conversely, $k$-NN depends directly on test-query coordinates, surviving contaminated training sets ($0.0002$) yet dropping $0.1436$ when test queries experience sensor spikes. In clustering, unscaled raw distance produces high apparent Silhouette ($0.5347$) only because \texttt{Area} magnitude forces compact 1D size intervals while distorting cultivar separation ($\text{ARI}=0.3797$), and pruning redundant size dimensions alters equal-feature weighting so $k$-Means ARI falls from $0.6672$ to $0.5010$.
+Decision Trees preserve rank order under strictly monotonic scalings ($0.0002$ drop on Raw inputs) and isolate $+8\sigma$ spikes in extreme leaves ($0.0145$ Train+Test drop). Conversely, $k$-NN depends directly on test-query coordinates, remaining unaffected on contaminated training sets ($0.0002$) yet dropping $0.1436$ when test queries experience sensor spikes. In clustering, unscaled raw distance produces high apparent Silhouette ($0.5347$) only because \texttt{Area} magnitude forces compact 1D size intervals while distorting cultivar separation ($\text{ARI}=0.3797$), and pruning redundant size dimensions alters equal-feature weighting so $k$-Means ARI falls from $0.6672$ to $0.5010$.
 
 % ==============================================================================
 % SECTION 8: FIVE KEY FINDINGS
