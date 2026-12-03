@@ -780,8 +780,8 @@
                     "knn_diff_mean": -0.008864646915850993,
                     "knn_diff_std": 0.002376733664264493,
                     "knn_knn_wins_out_of_10": 10,
-                    "kmeans_ari_diff_mean": -0.013991878574472195,
-                    "kmeans_ari_diff_std": 0.003521076845952204,
+                    "kmeans_ari_diff_mean": -0.01412157148836456,
+                    "kmeans_ari_diff_std": 0.003369613075133994,
                     "kmeans_knn_wins_out_of_10": 10
                 },
                 "10pct": {
@@ -791,8 +791,8 @@
                     "knn_diff_mean": -0.014070035543843529,
                     "knn_diff_std": 0.00439277790164609,
                     "knn_knn_wins_out_of_10": 10,
-                    "kmeans_ari_diff_mean": -0.027015555041219774,
-                    "kmeans_ari_diff_std": 0.005230543520709335,
+                    "kmeans_ari_diff_mean": -0.026639149046458623,
+                    "kmeans_ari_diff_std": 0.0055310342434394515,
                     "kmeans_knn_wins_out_of_10": 10
                 },
                 "20pct": {
@@ -802,8 +802,8 @@
                     "knn_diff_mean": -0.023724354178790995,
                     "knn_diff_std": 0.003182569712730538,
                     "knn_knn_wins_out_of_10": 10,
-                    "kmeans_ari_diff_mean": -0.06592863727561163,
-                    "kmeans_ari_diff_std": 0.006540050525789442,
+                    "kmeans_ari_diff_mean": -0.06583820247892944,
+                    "kmeans_ari_diff_std": 0.006607581329545874,
                     "kmeans_knn_wins_out_of_10": 10
                 },
                 "30pct": {
@@ -813,8 +813,8 @@
                     "knn_diff_mean": -0.03396437298515006,
                     "knn_diff_std": 0.006698617594825752,
                     "knn_knn_wins_out_of_10": 10,
-                    "kmeans_ari_diff_mean": -0.0876262962661682,
-                    "kmeans_ari_diff_std": 0.005560140306400766,
+                    "kmeans_ari_diff_mean": -0.0877210699040161,
+                    "kmeans_ari_diff_std": 0.005507610606909169,
                     "kmeans_knn_wins_out_of_10": 10
                 }
             },
@@ -827,14 +827,14 @@
                     "Rule_Macro_F1": 0.8052531035827565,
                     "GNB_Macro_F1": 0.9070514204054223,
                     "KNN_Macro_F1": 0.9326087308794591,
-                    "KMeans_ARI": 0.6672041106672286,
-                    "KMeans_Silhouette": 0.30788866579532626,
+                    "KMeans_ARI": 0.6670577245411357,
+                    "KMeans_Silhouette": 0.3078572452068329,
                     "DT_Macro_F1_Std": 0.0037286933460508984,
                     "Rule_Macro_F1_Std": 0.06566860345418124,
                     "GNB_Macro_F1_Std": 0.0067761970180116975,
                     "KNN_Macro_F1_Std": 0.005372022734972728,
-                    "KMeans_ARI_Std": 0.00041267570227652013,
-                    "KMeans_Silhouette_Std": 0.002895197833225948
+                    "KMeans_ARI_Std": 0.0003113943265176136,
+                    "KMeans_Silhouette_Std": 0.0028796876452200954
                 },
                 {
                     "Missing_Fraction": 0.0,
@@ -844,14 +844,14 @@
                     "Rule_Macro_F1": 0.8052531035827565,
                     "GNB_Macro_F1": 0.9070514204054223,
                     "KNN_Macro_F1": 0.9326087308794591,
-                    "KMeans_ARI": 0.6672041106672286,
-                    "KMeans_Silhouette": 0.30788866579532626,
+                    "KMeans_ARI": 0.6670577245411357,
+                    "KMeans_Silhouette": 0.3078572452068329,
                     "DT_Macro_F1_Std": 0.0037286933460508984,
                     "Rule_Macro_F1_Std": 0.06566860345418124,
                     "GNB_Macro_F1_Std": 0.0067761970180116975,
                     "KNN_Macro_F1_Std": 0.005372022734972728,
-                    "KMeans_ARI_Std": 0.00041267570227652013,
-                    "KMeans_Silhouette_Std": 0.002895197833225948
+                    "KMeans_ARI_Std": 0.0003113943265176136,
+                    "KMeans_Silhouette_Std": 0.0028796876452200954
                 },
                 {
                     "Missing_Fraction": 0.05,
@@ -861,14 +861,14 @@
                     "Rule_Macro_F1": 0.7791172059944339,
                     "GNB_Macro_F1": 0.9066813959124771,
                     "KNN_Macro_F1": 0.9313151214399692,
-                    "KMeans_ARI": 0.6669536543411011,
-                    "KMeans_Silhouette": 0.3104191243648529,
+                    "KMeans_ARI": 0.6669151097943341,
+                    "KMeans_Silhouette": 0.3104269951581955,
                     "DT_Macro_F1_Std": 0.0049645607726327,
                     "Rule_Macro_F1_Std": 0.05331847122266062,
                     "GNB_Macro_F1_Std": 0.007141715780149919,
                     "KNN_Macro_F1_Std": 0.004339065162647979,
-                    "KMeans_ARI_Std": 0.0010350928005980345,
-                    "KMeans_Silhouette_Std": 0.002578433080874002
+                    "KMeans_ARI_Std": 0.0010143433957485873,
+                    "KMeans_Silhouette_Std": 0.002576198030018592
                 },
                 {
                     "Missing_Fraction": 0.05,
@@ -878,14 +878,14 @@
                     "Rule_Macro_F1": 0.7295953953798953,
                     "GNB_Macro_F1": 0.901317078398326,
                     "KNN_Macro_F1": 0.9224504745241182,
-                    "KMeans_ARI": 0.652961775766629,
-                    "KMeans_Silhouette": 0.2696224421262741,
+                    "KMeans_ARI": 0.6527935383059695,
+                    "KMeans_Silhouette": 0.2696089863777161,
                     "DT_Macro_F1_Std": 0.00520985508472903,
                     "Rule_Macro_F1_Std": 0.003878183140968254,
                     "GNB_Macro_F1_Std": 0.007920268826246815,
                     "KNN_Macro_F1_Std": 0.0051514654847233735,
-                    "KMeans_ARI_Std": 0.0033202125868382996,
-                    "KMeans_Silhouette_Std": 0.00195889652413807
+                    "KMeans_ARI_Std": 0.003183877553027665,
+                    "KMeans_Silhouette_Std": 0.0020248712729760013
                 },
                 {
                     "Missing_Fraction": 0.1,
@@ -895,14 +895,14 @@
                     "Rule_Macro_F1": 0.7935421069908415,
                     "GNB_Macro_F1": 0.9062032187597355,
                     "KNN_Macro_F1": 0.9296467734963001,
-                    "KMeans_ARI": 0.667455670548043,
-                    "KMeans_Silhouette": 0.3141784638166428,
+                    "KMeans_ARI": 0.6674937834839696,
+                    "KMeans_Silhouette": 0.3141867905855179,
                     "DT_Macro_F1_Std": 0.004999073293330085,
                     "Rule_Macro_F1_Std": 0.05994296630647981,
                     "GNB_Macro_F1_Std": 0.005917017083564641,
                     "KNN_Macro_F1_Std": 0.003958855607043116,
-                    "KMeans_ARI_Std": 0.0017279343768407632,
-                    "KMeans_Silhouette_Std": 0.0033952934141321532
+                    "KMeans_ARI_Std": 0.0019667220343313097,
+                    "KMeans_Silhouette_Std": 0.0033889474103861307
                 },
                 {
                     "Missing_Fraction": 0.1,
@@ -912,14 +912,14 @@
                     "Rule_Macro_F1": 0.7056851889993132,
                     "GNB_Macro_F1": 0.9000574109407413,
                     "KNN_Macro_F1": 0.9155767379524565,
-                    "KMeans_ARI": 0.6404401155068233,
-                    "KMeans_Silhouette": 0.23692624121904374,
+                    "KMeans_ARI": 0.640854634437511,
+                    "KMeans_Silhouette": 0.23688522726297379,
                     "DT_Macro_F1_Std": 0.005084508235734063,
                     "Rule_Macro_F1_Std": 0.005671356452843412,
                     "GNB_Macro_F1_Std": 0.007063137514716131,
                     "KNN_Macro_F1_Std": 0.0037461330577952747,
-                    "KMeans_ARI_Std": 0.005261414070116679,
-                    "KMeans_Silhouette_Std": 0.0017983573438615408
+                    "KMeans_ARI_Std": 0.005500807277956929,
+                    "KMeans_Silhouette_Std": 0.0017597464269017951
                 },
                 {
                     "Missing_Fraction": 0.2,
@@ -929,14 +929,14 @@
                     "Rule_Macro_F1": 0.768174370295346,
                     "GNB_Macro_F1": 0.9042599095132509,
                     "KNN_Macro_F1": 0.9235802958682771,
-                    "KMeans_ARI": 0.671877236622455,
-                    "KMeans_Silhouette": 0.3206103712320328,
+                    "KMeans_ARI": 0.6717917119509043,
+                    "KMeans_Silhouette": 0.3206239640712738,
                     "DT_Macro_F1_Std": 0.005313567338724356,
                     "Rule_Macro_F1_Std": 0.04405181404393969,
                     "GNB_Macro_F1_Std": 0.0058968789738419285,
                     "KNN_Macro_F1_Std": 0.0038184926149106547,
-                    "KMeans_ARI_Std": 0.0017085236600149528,
-                    "KMeans_Silhouette_Std": 0.003198698369134448
+                    "KMeans_ARI_Std": 0.0017381360191841163,
+                    "KMeans_Silhouette_Std": 0.003191936851925758
                 },
                 {
                     "Missing_Fraction": 0.2,
@@ -946,14 +946,14 @@
                     "Rule_Macro_F1": 0.659052433118487,
                     "GNB_Macro_F1": 0.8940061421990444,
                     "KNN_Macro_F1": 0.899855941689486,
-                    "KMeans_ARI": 0.6059485993468433,
-                    "KMeans_Silhouette": 0.1806298241019249,
+                    "KMeans_ARI": 0.6059535094719749,
+                    "KMeans_Silhouette": 0.18066677451133728,
                     "DT_Macro_F1_Std": 0.004227207700641368,
                     "Rule_Macro_F1_Std": 0.008283258601203549,
                     "GNB_Macro_F1_Std": 0.005940018983071322,
                     "KNN_Macro_F1_Std": 0.003437357357014624,
-                    "KMeans_ARI_Std": 0.005583527205777797,
-                    "KMeans_Silhouette_Std": 0.002878638838353206
+                    "KMeans_ARI_Std": 0.005621294438681487,
+                    "KMeans_Silhouette_Std": 0.002936251623234646
                 },
                 {
                     "Missing_Fraction": 0.3,
@@ -963,14 +963,14 @@
                     "Rule_Macro_F1": 0.7385162403997719,
                     "GNB_Macro_F1": 0.8918256556573093,
                     "KNN_Macro_F1": 0.9111742605244884,
-                    "KMeans_ARI": 0.6488582319735555,
-                    "KMeans_Silhouette": 0.3114771038293839,
+                    "KMeans_ARI": 0.6488839982863961,
+                    "KMeans_Silhouette": 0.3114601939916611,
                     "DT_Macro_F1_Std": 0.0051668447672197785,
                     "Rule_Macro_F1_Std": 0.008133204455903846,
                     "GNB_Macro_F1_Std": 0.007066982120922102,
                     "KNN_Macro_F1_Std": 0.00470395888293752,
-                    "KMeans_ARI_Std": 0.0034653952272771737,
-                    "KMeans_Silhouette_Std": 0.003941566183362152
+                    "KMeans_ARI_Std": 0.0034254630641934905,
+                    "KMeans_Silhouette_Std": 0.003889258348773542
                 },
                 {
                     "Missing_Fraction": 0.3,
@@ -980,14 +980,14 @@
                     "Rule_Macro_F1": 0.5685392657987935,
                     "GNB_Macro_F1": 0.8854373933203432,
                     "KNN_Macro_F1": 0.8772098875393383,
-                    "KMeans_ARI": 0.5612319357073874,
-                    "KMeans_Silhouette": 0.13623892217874528,
+                    "KMeans_ARI": 0.56116292838238,
+                    "KMeans_Silhouette": 0.13622156530618668,
                     "DT_Macro_F1_Std": 0.006162561415525251,
                     "Rule_Macro_F1_Std": 0.05870557605143072,
                     "GNB_Macro_F1_Std": 0.00556463131847798,
                     "KNN_Macro_F1_Std": 0.007276936017211862,
-                    "KMeans_ARI_Std": 0.00572664435049461,
-                    "KMeans_Silhouette_Std": 0.002571485759597243
+                    "KMeans_ARI_Std": 0.0056983975612524985,
+                    "KMeans_Silhouette_Std": 0.0025793907108322394
                 }
             ]
         },

@@ -85,7 +85,7 @@ All curves report **10-seed `mean +/- SD`** across stratified splits and corrupt
 | **Gaussian Naive Bayes** | Generative Bayes | $0.9071$ | **$-0.0216$** | **$-0.0152$** | $-0.0784$ | $-0.2012$ | $-0.1400$ | **$+0.0152$** | VIF-pruned features and MCAR data. |
 | **Depth-4 Tree Rule Extraction** | Shallow Rule Tree | $0.8053$ | $-0.2367$ | $-0.0667$ | $-0.0549$ | $-0.0698$ | **$0.0000$** | $-0.0509$ | Fast transparent gating (zero `BARBUNYA` recall on Seed 42). |
 
-*Note: On full-data clustering ($N = 13{,}543$), Hierarchical Ward ($k=7$) achieves $\text{ARI} = 0.6749$ (Silhouette $0.2886$), $k$-Means ($k=7$, `n_init=10`) achieves $\text{ARI} = 0.6670$ (Silhouette $0.3088$), and DBSCAN ($\varepsilon = 1.5$, $\text{min\_samples} = 10$) isolates $487$ pure `BOMBAY` grains with $1.71\%$ noise ($\text{ARI} = 0.0343$; $2$-cluster Silhouette $0.5702$ is not directly comparable to $7$-cluster partitions).*
+*Note: On full-data clustering ($N = 13{,}543$), Hierarchical Ward ($k=7$) achieves $\text{ARI} = 0.6749$ (Silhouette $0.2886$), $k$-Means ($k=7$, `n_init=10`) achieves $\text{ARI} = 0.6669$ (Silhouette $0.3088$), and DBSCAN ($\varepsilon = 1.5$, $\text{min\_samples} = 10$) isolates $487$ pure `BOMBAY` grains with $1.71\%$ noise ($\text{ARI} = 0.0343$; $2$-cluster Silhouette $0.5702$ is not directly comparable to $7$-cluster partitions).*
 
 ---
 
@@ -95,7 +95,7 @@ All curves report **10-seed `mean +/- SD`** across stratified splits and corrupt
 2. **Unscaled Distance Collapse:** Raw ranges span $75.5\text{M}\times$ (`Area`/`ShapeFactor2`) and $78.2\text{M}\times$ (`ConvexArea`/`ShapeFactor2`). Unscaled Euclidean 10-NN shares just $0.0151$ Jaccard overlap with StandardScaler, dropping 10-NN purity by $0.2498$, $k$-NN Macro-F1 by $0.2121$, and $k$-Means ARI from $0.6672$ to $0.3797$ (despite an inflated $0.5347$ raw Silhouette from 1D size banding).
 3. **Naive Bayes Gain Under Iterative VIF Pruning:** Sorting features on `train_df` by combined ANOVA/MI rank, pruning at $|r| < 0.90$, and iteratively removing high-VIF predictors until $\text{VIF} \le 10$ leaves $7$ features, cuts mean max VIF from $313{,}596.95$ to $6.21$, and raises Gaussian Naive Bayes Macro-F1 by $+0.0152$ ($0.9071 \to 0.9223$).
 4. **Train-Only vs. Train+Test Outlier Asymmetry:** Decision Trees keep Macro-F1 drops small under both Train-Only ($0.0030$) and Train+Test ($0.0145$) $+8\sigma$ spikes, whereas $k$-NN survives Train-Only ($0.0002$) but drops $0.1436$ once test queries experience spikes, while $k$-Means ARI falls from $0.6672$ to $0.2534$.
-5. **Full-Donor k-NN Imputation Advantage:** Using paired MCAR masks with full standardized training donors (and `is_train=True` self-exclusion in clustering), $k$-NN imputation beats Median imputation in all $10$ paired seeds across every missingness fraction, holding Decision Tree within the $0.02$ cutoff through $20\%$ MCAR and gaining $+0.0373 \pm 0.0067$ F1 ($+0.0876 \pm 0.0056$ $k$-Means ARI) at $30\%$ MCAR.
+5. **Full-Donor k-NN Imputation Advantage:** Using paired MCAR masks with full standardized training donors (and `is_train=True` self-exclusion in clustering), $k$-NN imputation beats Median imputation in all $10$ paired seeds across every missingness fraction, holding Decision Tree within the $0.02$ cutoff through $20\%$ MCAR and gaining $+0.0373 \pm 0.0067$ F1 ($+0.0877 \pm 0.0055$ $k$-Means ARI) at $30\%$ MCAR.
 
 ---
 
