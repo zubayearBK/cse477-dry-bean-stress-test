@@ -1,17 +1,17 @@
-Feature,ANOVA_F_statistic,ANOVA_p_value,Mutual_Information,ANOVA_Rank,MI_Rank,Combined_Rank_Score,Selection_Status,Full_16_VIF,Pruned_Subset_VIF
-ConvexArea,23429.39,0.0,1.0347,2,2,2.0,Kept (Relevance-Selected),83475.78,5.15
-Perimeter,19578.47,0.0,1.0559,4,1,2.5,"Dropped (Collinear with ConvexArea, |r|=0.9681)",3834.85,
-Area,23439.69,0.0,1.031,1,4,2.5,"Dropped (Collinear with ConvexArea, |r|=0.9999)",85873.52,
-EquivDiameter,20382.33,0.0,1.0311,3,3,3.0,"Dropped (Collinear with ConvexArea, |r|=0.9854)",312244.6,
-MajorAxisLength,17257.56,0.0,0.9934,6,5,5.5,"Dropped (Collinear with ConvexArea, |r|=0.9331)",87007.78,
-ShapeFactor2,9734.44,0.0,0.9444,7,6,6.5,Kept (Relevance-Selected),1232.68,61.79
-MinorAxisLength,17994.6,0.0,0.9206,5,8,6.5,"Dropped (Collinear with ConvexArea, |r|=0.9522)",76592.43,
-ShapeFactor1,9707.09,0.0,0.9232,8,7,7.5,Kept (Relevance-Selected),605.94,20.47
-Compactness,7997.15,0.0,0.8265,10,9,9.5,Kept (Relevance-Selected),270180.86,57.04
-AspectRation,8149.42,0.0,0.8135,9,11,10.0,"Dropped (Collinear with Compactness, |r|=0.9876)",13518.12,
-ShapeFactor3,7797.56,0.0,0.8265,11,10,10.5,"Dropped (Collinear with Compactness, |r|=0.9987)",195723.97,
-Eccentricity,6548.05,0.0,0.8135,12,12,12.0,"Dropped (Collinear with Compactness, |r|=0.9702)",1154.45,
-roundness,5044.23,0.0,0.7964,13,13,13.0,Kept (Relevance-Selected),108.68,6.52
-ShapeFactor4,987.37,0.0,0.3613,14,14,14.0,Kept (Relevance-Selected),65.88,3.59
-Solidity,513.39,0.0,0.2343,15,15,15.0,Kept (Relevance-Selected),14.41,4.43
-Extent,331.33,0.0,0.1976,16,16,16.0,Kept (Relevance-Selected),1.23,1.21
+Feature,ANOVA_F_statistic,ANOVA_p_value,Mutual_Information,ANOVA_Rank,MI_Rank,Combined_Rank_Score,Full_16_VIF,Corr_Pruned_VIF,Selection_Status,Pruned_Subset_VIF
+ConvexArea,23429.39,0.0,1.0347,2,2,2.0,83475.78,5.15,Kept (VIF <= 10),5.15
+Perimeter,19578.47,0.0,1.0559,4,1,2.5,3834.85,,"Dropped (Collinear with ConvexArea, |r|=0.9681)",
+Area,23439.69,0.0,1.031,1,4,2.5,85873.52,,"Dropped (Collinear with ConvexArea, |r|=0.9999)",
+EquivDiameter,20382.33,0.0,1.0311,3,3,3.0,312244.6,,"Dropped (Collinear with ConvexArea, |r|=0.9854)",
+MajorAxisLength,17257.56,0.0,0.9934,6,5,5.5,87007.78,,"Dropped (Collinear with ConvexArea, |r|=0.9331)",
+ShapeFactor2,9734.44,0.0,0.9444,7,6,6.5,1232.68,61.79,Dropped (Iterative VIF > 10: 61.79),
+MinorAxisLength,17994.6,0.0,0.9206,5,8,6.5,76592.43,,"Dropped (Collinear with ConvexArea, |r|=0.9522)",
+ShapeFactor1,9707.09,0.0,0.9232,8,7,7.5,605.94,20.47,Kept (VIF <= 10),5.57
+Compactness,7997.15,0.0,0.8265,10,9,9.5,270180.86,57.04,Kept (VIF <= 10),6.01
+AspectRation,8149.42,0.0,0.8135,9,11,10.0,13518.12,,"Dropped (Collinear with Compactness, |r|=0.9876)",
+ShapeFactor3,7797.56,0.0,0.8265,11,10,10.5,195723.97,,"Dropped (Collinear with Compactness, |r|=0.9987)",
+Eccentricity,6548.05,0.0,0.8135,12,12,12.0,1154.45,,"Dropped (Collinear with Compactness, |r|=0.9702)",
+roundness,5044.23,0.0,0.7964,13,13,13.0,108.68,6.52,Kept (VIF <= 10),6.45
+ShapeFactor4,987.37,0.0,0.3613,14,14,14.0,65.88,3.59,Kept (VIF <= 10),3.42
+Solidity,513.39,0.0,0.2343,15,15,15.0,14.41,4.43,Kept (VIF <= 10),4.28
+Extent,331.33,0.0,0.1976,16,16,16.0,1.23,1.21,Kept (VIF <= 10),1.21

@@ -114,7 +114,7 @@
 \end{center}
 
 \begin{abstract}
-Agricultural machine vision pipelines often achieve high accuracy on clean laboratory benchmarks yet degrade sharply under noisy field conditions. We evaluate how classical data mining methods survive controlled data corruption on the UCI Dry Bean dataset ($N = 13{,}611$, cleaned to $N = 13{,}543$ across seven cultivars after removing $68$ duplicate rows). Using $16$ morphological features, we benchmark similarity metrics, full-data clustering ($k$-Means, Hierarchical Ward, DBSCAN), supervised classifiers (Decision Tree, Depth-4 Tree Rule Extraction, Gaussian Naive Bayes, $k$-Nearest Neighbors), and FP-Growth association rules ($8{,}508$ rules). We then conduct four stress experiments across $10$ random seeds (mean $\pm$ SD): Missing Completely at Random (MCAR) injection ($0\%$--$30\%$) with paired masks, $+8\sigma$ outliers ($0\%$--$20\%$) under train-only and train+test corruption, feature normalization swaps, and train-only relevance pruning plus PCA. Results establish four conclusions: (1) unscaled raw Euclidean distance collapses due to a $75.5\text{M}\times$ \texttt{Area}/\texttt{ShapeFactor2} disparity, cutting $k$-NN Macro-F1 by $0.2121$; (2) full-donor standardized $k$-NN imputation beats median imputation at every missingness rate, keeping Decision Tree within our $0.02$ F1 limit through $20\%$ MCAR; (3) Decision Trees survive $20\%$ train+test $+8\sigma$ spikes (drop $0.0145$), whereas $k$-NN drops $0.1436$ and $k$-Means ARI falls from $0.6670$ to $0.2732$; and (4) train-only collinearity pruning raises Gaussian Naive Bayes Macro-F1 by $+0.0136$.
+Agricultural machine vision pipelines often achieve high accuracy on clean laboratory benchmarks yet degrade sharply under noisy field conditions. We evaluate how classical data mining methods survive controlled data corruption on the UCI Dry Bean dataset ($N = 13{,}611$, cleaned to $N = 13{,}543$ across seven cultivars after removing $68$ duplicate rows). Using $16$ morphological features, we benchmark similarity metrics, full-data clustering ($k$-Means, Hierarchical Ward, DBSCAN), supervised classifiers (Decision Tree, Depth-4 Tree Rule Extraction, Gaussian Naive Bayes, $k$-Nearest Neighbors), and FP-Growth association rules ($8{,}508$ rules). We then run four $10$-seed stress experiments (mean $\pm$ SD): paired-mask Missing Completely at Random (MCAR) injection ($0\%$--$30\%$), $+8\sigma$ outliers ($0\%$--$20\%$) under train-only and train+test corruption, normalization swaps, and train-only pruning plus PCA. Results support four conclusions: (1) unscaled Euclidean distance collapses across a $75.5\text{M}\times$ \texttt{Area}/\texttt{ShapeFactor2} disparity, cutting $k$-NN Macro-F1 by $0.2121$; (2) full-donor standardized $k$-NN imputation beats median imputation in all $10$ paired seeds, holding Decision Tree within our $0.02$ F1 limit through $20\%$ MCAR; (3) Decision Trees survive $20\%$ train+test $+8\sigma$ spikes (drop $0.0145$), whereas $k$-NN drops $0.1436$ and $k$-Means ARI falls from $0.6672$ to $0.2534$; and (4) two-stage collinearity pruning ($\text{VIF} \le 10$, $7$ features, max VIF $6.21$) is associated with a $+0.0152$ Gaussian Naive Bayes Macro-F1 gain.
 \end{abstract}
 
 \noindent\textbf{Keywords:} Data Mining Robustness, Stress Testing, Agricultural Computer Vision, Morphological Features, Degradation Curves, Dry Bean Classification.
@@ -139,7 +139,7 @@ Our study is organized around four Stress-Test Research Questions (SRQ1--SRQ4) p
     \item \textbf{SRQ1 (Missing Data Tolerance):} Under paired MCAR masks at $5\%, 10\%, 20\%$, and $30\%$ missingness, where do classifiers cross a pre-defined $0.02$ Macro-F1 drop limit, and how does full-donor standardized $k$-NN imputation ($k=5$) compare with median imputation?
     \item \textbf{SRQ2 (Outlier and Noise Vulnerability):} How do $+8\sigma$ spikes on $5\%, 10\%$, and $20\%$ of rows affect classifiers under train-only corruption (clean test queries) versus train+test corruption (sensor spikes at deployment), alongside $k$-Means and DBSCAN clustering?
     \item \textbf{SRQ3 (Scale and Normalization Sensitivity):} Given raw feature ranges spanning seven orders of magnitude, how do Raw, StandardScaler, MinMaxScaler, and RobustScaler reshape nearest-neighbor purity, classification F1, and clustering ARI under clean and $10\%$ corrupted conditions?
-    \item \textbf{SRQ4 (Dimensionality and Collinearity Stress):} Under extreme collinearity, how do train-only relevance-sorted correlation pruning ($8$ features) and PCA compression ($4$ and $2$ components) impact accuracy and cluster recovery?
+    \item \textbf{SRQ4 (Dimensionality and Collinearity Stress):} Under extreme collinearity, how do train-only relevance and iterative VIF pruning ($\text{VIF} \le 10$, $7$ features) plus PCA compression ($4$ and $2$ components) impact accuracy and cluster recovery?
     \item \textbf{RQ1 (Dominant Patterns):} What primary geometric axes govern dry bean seed morphology?
     \item \textbf{RQ2 (Informative Attributes):} Which features carry the strongest class signal once collinear redundancy is accounted for?
     \item \textbf{RQ3 (Groupings and Overlaps):} Which cultivars form isolated groups and which share overlapping boundaries?
@@ -340,34 +340,34 @@ Table~\ref{tab:scalers} and Figure~\ref{fig:scaling_comp} compare four scaling r
 
 To eliminate test-set leakage, all correlation matrices, Variance Inflation Factors (VIF $= 1/(1 - R_j^2)$), ANOVA $F$-tests, Mutual Information (MI), and pruning steps are fit strictly on the stratified $80\%$ training split ($N_{\text{train}} = 10{,}834$, Seed 42). On the training split, $21$ pairs satisfy $|r| \ge 0.90$ ($15$ exceed $0.95$, peaking at $r = 0.9999$ between \texttt{Area} and \texttt{ConvexArea}, and $r = 0.9987$ between \texttt{Compactness} and \texttt{ShapeFactor3}).
 
-Rather than pruning in arbitrary column order, we rank features by their combined train-only rank (mean of ANOVA $F$ rank and MI rank, breaking ties by MI descending) and greedily drop subsequent features correlated at $|r| \ge 0.90$. Table~\ref{tab:feature_selection} and Figure~\ref{fig:corr_heatmap} present the diagnostics. Selecting the $8$-feature subset (\texttt{ConvexArea}, \texttt{ShapeFactor2}, \texttt{ShapeFactor1}, \texttt{Compactness}, \texttt{roundness}, \texttt{ShapeFactor4}, \texttt{Solidity}, \texttt{Extent}) reduces the maximum VIF on Seed 42 from $312{,}244.60$ (\texttt{EquivDiameter}) down to $61.79$ (\texttt{ShapeFactor2}). Across all $10$ random seeds, full-16 max VIF averages $313{,}596.95 \pm 7{,}161.70$, dropping to $75.32 \pm 17.95$ after relevance pruning.
+Rather than pruning in arbitrary column order, we rank features by their combined train-only rank (mean of ANOVA $F$ rank and MI rank, breaking ties by MI descending), greedily drop features correlated at $|r| \ge 0.90$ (leaving $8$ features whose max VIF remains $61.79$ on \texttt{ShapeFactor2}), and then iteratively drop the highest-VIF attribute until $\text{max VIF} \le 10.0$. Table~\ref{tab:feature_selection} and Figure~\ref{fig:corr_heatmap} present the diagnostics. Retaining the $7$-feature subset (\texttt{ConvexArea}, \texttt{ShapeFactor1}, \texttt{Compactness}, \texttt{roundness}, \texttt{ShapeFactor4}, \texttt{Solidity}, \texttt{Extent}) reduces the maximum VIF on Seed 42 from $312{,}244.60$ (\texttt{EquivDiameter}) down to $6.45$ (\texttt{roundness}). Across all $10$ random seeds, full-16 max VIF averages $313{,}596.95 \pm 7{,}161.70$, dropping to $6.21 \pm 0.24$ across the iterative $\text{VIF} \le 10$ subsets.
 
 \begin{table}[htbp]
     \centering
-    \small
-    \caption{Train-Only Multicollinearity (VIF), Relevance Ranking, and Pruned 8-Feature Subset ($N_{\text{train}} = 10{,}834$).}
+    \scriptsize
+    \caption{Train-Only Multicollinearity (VIF), Relevance Ranking, and Iterative $\text{VIF} \le 10$ Subset ($N_{\text{train}} = 10{,}834$).}
     \label{tab:feature_selection}
-    \setlength{\tabcolsep}{4.5pt}
-    \begin{tabularx}{\linewidth}{@{} l c r r r c @{}}
+    \setlength{\tabcolsep}{3.5pt}
+    \begin{tabularx}{\linewidth}{@{} l c r r r c c @{}}
         \toprule
-        \textbf{Feature Name} & \textbf{Comb. Rank} & \textbf{ANOVA $F$} & \textbf{Mutual Info} & \textbf{Full-16 VIF} & \textbf{Pruned-8 VIF} \\
+        \textbf{Feature Name} & \textbf{Comb. Rank} & \textbf{ANOVA $F$} & \textbf{Mutual Info} & \textbf{Full-16 VIF} & \textbf{Corr-8 VIF} & \textbf{Final-7 VIF} \\
         \midrule
-        \texttt{ConvexArea} & $2.0$ & $23{,}429.39$ & $1.0347$ & $83{,}475.78$ & $5.15$ \\
-        \texttt{Perimeter} & $2.5$ & $19{,}578.47$ & $1.0559$ & $3{,}834.85$ & \textit{Dropped ($r=0.9681$)} \\
-        \texttt{Area} & $2.5$ & $23{,}439.69$ & $1.0310$ & $85{,}873.52$ & \textit{Dropped ($r=0.9999$)} \\
-        \texttt{EquivDiameter} & $3.0$ & $20{,}382.33$ & $1.0311$ & $312{,}244.60$ & \textit{Dropped ($r=0.9854$)} \\
-        \texttt{MajorAxisLength} & $5.5$ & $17{,}257.56$ & $0.9934$ & $87{,}007.78$ & \textit{Dropped ($r=0.9331$)} \\
-        \texttt{ShapeFactor2} & $6.5$ & $9{,}734.44$ & $0.9444$ & $1{,}232.68$ & $\mathbf{61.79}$ \\
-        \texttt{MinorAxisLength} & $6.5$ & $17{,}994.60$ & $0.9206$ & $76{,}592.43$ & \textit{Dropped ($r=0.9522$)} \\
-        \texttt{ShapeFactor1} & $7.5$ & $9{,}707.09$ & $0.9232$ & $605.94$ & $20.47$ \\
-        \texttt{Compactness} & $9.5$ & $7{,}997.15$ & $0.8265$ & $270{,}180.86$ & $57.04$ \\
-        \texttt{AspectRation} & $10.0$ & $8{,}149.42$ & $0.8135$ & $13{,}518.12$ & \textit{Dropped ($|r|=0.9876$)} \\
-        \texttt{ShapeFactor3} & $10.5$ & $7{,}797.56$ & $0.8265$ & $195{,}723.97$ & \textit{Dropped ($r=0.9987$)} \\
-        \texttt{Eccentricity} & $12.0$ & $6{,}548.05$ & $0.8135$ & $1{,}154.45$ & \textit{Dropped ($|r|=0.9702$)} \\
-        \texttt{roundness} & $13.0$ & $5{,}044.23$ & $0.7964$ & $108.68$ & $6.52$ \\
-        \texttt{ShapeFactor4} & $14.0$ & $987.37$ & $0.3613$ & $65.88$ & $3.59$ \\
-        \texttt{Solidity} & $15.0$ & $513.39$ & $0.2343$ & $14.41$ & $4.43$ \\
-        \texttt{Extent} & $16.0$ & $331.33$ & $0.1976$ & $1.23$ & $1.21$ \\
+        \texttt{ConvexArea} & $2.0$ & $23{,}429.39$ & $1.0347$ & $83{,}475.78$ & $5.15$ & $5.15$ \\
+        \texttt{Perimeter} & $2.5$ & $19{,}578.47$ & $1.0559$ & $3{,}834.85$ & \multicolumn{2}{c}{\textit{Dropped ($r=0.9681$)}} \\
+        \texttt{Area} & $2.5$ & $23{,}439.69$ & $1.0310$ & $85{,}873.52$ & \multicolumn{2}{c}{\textit{Dropped ($r=0.9999$)}} \\
+        \texttt{EquivDiameter} & $3.0$ & $20{,}382.33$ & $1.0311$ & $312{,}244.60$ & \multicolumn{2}{c}{\textit{Dropped ($r=0.9854$)}} \\
+        \texttt{MajorAxisLength} & $5.5$ & $17{,}257.56$ & $0.9934$ & $87{,}007.78$ & \multicolumn{2}{c}{\textit{Dropped ($r=0.9331$)}} \\
+        \texttt{ShapeFactor2} & $6.5$ & $9{,}734.44$ & $0.9444$ & $1{,}232.68$ & $61.79$ & \textit{Dropped ($\text{VIF}>10$)} \\
+        \texttt{MinorAxisLength} & $6.5$ & $17{,}994.60$ & $0.9206$ & $76{,}592.43$ & \multicolumn{2}{c}{\textit{Dropped ($r=0.9522$)}} \\
+        \texttt{ShapeFactor1} & $7.5$ & $9{,}707.09$ & $0.9232$ & $605.94$ & $20.47$ & $5.57$ \\
+        \texttt{Compactness} & $9.5$ & $7{,}997.15$ & $0.8265$ & $270{,}180.86$ & $57.04$ & $6.01$ \\
+        \texttt{AspectRation} & $10.0$ & $8{,}149.42$ & $0.8135$ & $13{,}518.12$ & \multicolumn{2}{c}{\textit{Dropped ($|r|=0.9876$)}} \\
+        \texttt{ShapeFactor3} & $10.5$ & $7{,}797.56$ & $0.8265$ & $195{,}723.97$ & \multicolumn{2}{c}{\textit{Dropped ($r=0.9987$)}} \\
+        \texttt{Eccentricity} & $12.0$ & $6{,}548.05$ & $0.8135$ & $1{,}154.45$ & \multicolumn{2}{c}{\textit{Dropped ($|r|=0.9702$)}} \\
+        \texttt{roundness} & $13.0$ & $5{,}044.23$ & $0.7964$ & $108.68$ & $6.52$ & $\mathbf{6.45}$ \\
+        \texttt{ShapeFactor4} & $14.0$ & $987.37$ & $0.3613$ & $65.88$ & $3.59$ & $3.42$ \\
+        \texttt{Solidity} & $15.0$ & $513.39$ & $0.2343$ & $14.41$ & $4.43$ & $4.28$ \\
+        \texttt{Extent} & $16.0$ & $331.33$ & $0.1976$ & $1.23$ & $1.21$ & $1.21$ \\
         \bottomrule
     \end{tabularx}
 \end{table}
@@ -536,10 +536,11 @@ Figure~\ref{fig:dbscan_grid} provides the empirical justification for DBSCAN hyp
         \textbf{Clustering Algorithm} & \textbf{Instances} & \textbf{Clusters} & \textbf{Noise (\%)} & \textbf{Silhouette} & \textbf{ARI} & \textbf{NMI} \\
         \midrule
         \textbf{Hierarchical Ward ($k=7$)} & $13{,}543$ & $7$ & $0.00\%$ & $0.2886$ & $\mathbf{0.6749}$ & $\mathbf{0.7306}$ \\
-        \textbf{$k$-Means ($k=7$)} & $13{,}543$ & $7$ & $0.00\%$ & $0.3088$ & $0.6670$ & $0.7124$ \\
-        \textbf{DBSCAN ($\varepsilon=1.5, \text{min}=10$)} & $13{,}543$ & $2$ & $1.71\%$ & $\mathbf{0.5702}$ & $0.0343$ & $0.1554$ \\
+        \textbf{$k$-Means ($k=7$, $\text{n\_init}=10$)} & $13{,}543$ & $7$ & $0.00\%$ & $0.3088$ & $0.6670$ & $0.7124$ \\
+        \textbf{DBSCAN ($\varepsilon=1.5, \text{min}=10$)} & $13{,}543$ & $2$ & $1.71\%$ & $0.5702^{\dagger}$ & $0.0343$ & $0.1554$ \\
         \bottomrule
     \end{tabularx}
+    \par\vspace{4pt}\noindent\parbox{\linewidth}{\scriptsize $^{\dagger}$DBSCAN's Silhouette ($0.5702$) measures separation across only $2$ non-noise clusters ($487$ pure \texttt{BOMBAY} beans vs.\ $12{,}825$ merged beans across all six other cultivars, giving $\text{ARI}=0.0343$) and is therefore not comparable to the $7$-cluster scores of $k$-Means and Ward.}
 \end{table}
 
 \begin{figure}[htbp]
@@ -656,39 +657,40 @@ FP-Growth mined $8{,}508$ Class Association Rules ($\text{max\_len}=4$). Table~\
 
 Table~\ref{tab:stress_summary} consolidates all $10$-seed stress results (mean $\pm$ SD), visualized in Figures~\ref{fig:stress_missing}, \ref{fig:stress_outliers}, \ref{fig:stress_scaling}, and~\ref{fig:stress_features}:
 \begin{itemize}[leftmargin=1.5em]
-    \item \textbf{SRQ1 (Missing Data, Paired Masks and Full-Donor $k$-NN):} Using a pre-defined $0.02$ graceful Macro-F1 drop cutoff below clean Decision Tree ($0.9198 \pm 0.0037$), Median imputation stays within $0.02$ at $10\%$ MCAR ($0.9008 \pm 0.0051$, drop $0.0189$) and crosses the threshold at $20\%$ ($0.8812 \pm 0.0042$, drop $0.0386$). Full-donor standardized $k$-NN imputation holds Decision Tree within $0.02$ through $20\%$ MCAR ($0.9078 \pm 0.0053$, drop $0.0120$) and crosses only at $30\%$ ($0.8929 \pm 0.0052$). On paired masks at $30\%$ MCAR, Median minus $k$-NN equals $-0.0373 \pm 0.0067$ for DT, $-0.0340 \pm 0.0067$ for $k$-NN, and $-0.1046 \pm 0.0343$ for $k$-Means ARI, proving full-donor $k$-NN wins consistently.
-    \item \textbf{SRQ2 (Train-Only vs. Train+Test Outliers):} At $20\%$ $+8\sigma$ spikes, Decision Trees resist both Train-Only ($0.9168 \pm 0.0044$, drop $0.0030$) and Train+Test ($0.9053 \pm 0.0035$, drop $0.0145$). By contrast, $k$-NN stays immune only under Train-Only corruption ($0.9324 \pm 0.0049$, drop $0.0002$) and collapses under Train+Test deployment spikes ($0.7890 \pm 0.0058$, drop $0.1436$). Gaussian Naive Bayes drops sharply in both regimes ($0.8286 \pm 0.0412$ Train-Only; $0.7058 \pm 0.0402$ Train+Test). Full-data $k$-Means ARI collapses to $0.2732 \pm 0.0453$ while DBSCAN absorbs spikes as noise ($20.08\% \pm 0.01\%$).
-    \item \textbf{SRQ3 (Scaling Sensitivity):} Unscaled features leave Decision Tree unchanged ($0.9196 \pm 0.0037$) while collapsing $k$-NN ($0.7205 \pm 0.0072$) and $k$-Means ARI ($0.3826 \pm 0.0059$). Clean RobustScaler yields the highest clean ARI ($0.6774 \pm 0.0003$), whereas under $10\%$ Train+Test outliers, $k$-Means ARI drops across all scalers ($0.4869 \pm 0.0303$ StandardScaler, $0.4685 \pm 0.0454$ MinMaxScaler, $0.4302 \pm 0.0690$ RobustScaler).
-    \item \textbf{SRQ4 (Dimensionality Stress):} Per-seed train-only relevance pruning cuts mean max VIF from $313{,}596.95 \pm 7{,}161.70$ to $75.32 \pm 17.95$, raising Gaussian Naive Bayes Macro-F1 by $+0.0136$ ($0.9071 \pm 0.0068 \to 0.9206 \pm 0.0049$) while preserving DT ($0.9201 \pm 0.0037$) and $k$-NN ($0.9325 \pm 0.0049$). Reducing to PCA-2 drops supervised Macro-F1 to $0.8501$--$0.8579$.
+    \item \textbf{SRQ1 (Missing Data, Paired Masks and Full-Donor $k$-NN):} Using a pre-defined $0.02$ graceful Macro-F1 drop cutoff below clean Decision Tree ($0.9198 \pm 0.0037$), Median imputation stays within $0.02$ at $10\%$ MCAR ($0.9008 \pm 0.0051$, drop $0.0189$) and crosses the threshold at $20\%$ ($0.8812 \pm 0.0042$, drop $0.0386$). Full-donor standardized $k$-NN imputation holds Decision Tree within $0.02$ through $20\%$ MCAR ($0.9078 \pm 0.0053$, drop $0.0120$) and crosses only at $30\%$ ($0.8929 \pm 0.0052$). With self-match exclusion in clustering (\texttt{is\_train=True}) and full training donors in classification, $k$-NN imputation beats Median imputation in \textbf{all $10$ paired seeds} across every missingness fraction; at $30\%$ MCAR, Median minus $k$-NN equals $-0.0373 \pm 0.0067$ for DT, $-0.0340 \pm 0.0067$ for $k$-NN, and $-0.0876 \pm 0.0056$ for $k$-Means ARI ($0.5612 \pm 0.0057$ vs.\ $0.6489 \pm 0.0035$).
+    \item \textbf{SRQ2 (Train-Only vs. Train+Test Outliers):} At $20\%$ $+8\sigma$ spikes, Decision Trees resist both Train-Only ($0.9168 \pm 0.0044$, drop $0.0030$) and Train+Test ($0.9053 \pm 0.0035$, drop $0.0145$). By contrast, $k$-NN stays immune only under Train-Only corruption ($0.9324 \pm 0.0049$, drop $0.0002$) and collapses under Train+Test deployment spikes ($0.7890 \pm 0.0058$, drop $0.1436$). Gaussian Naive Bayes drops sharply in both regimes ($0.8286 \pm 0.0412$ Train-Only; $0.7058 \pm 0.0402$ Train+Test). Full-data $k$-Means ARI collapses from $0.6672 \pm 0.0003$ to $0.2534 \pm 0.0281$ while DBSCAN absorbs spikes as noise ($20.08\% \pm 0.01\%$).
+    \item \textbf{SRQ3 (Scaling Sensitivity):} Unscaled features leave Decision Tree unchanged ($0.9196 \pm 0.0037$) while collapsing $k$-NN ($0.7205 \pm 0.0072$) and $k$-Means ARI ($0.3797 \pm 0.0044$, drop $0.2875$). Raw $k$-Means shows an apparently high Silhouette ($0.5347 \pm 0.0057$) solely because \texttt{Area} spans $78.2\text{M}\times$ \texttt{ShapeFactor2}, partitioning beans into compact 1D size intervals that cut across cultivar boundaries. Clean RobustScaler yields peak clean ARI ($0.6772 \pm 0.0005$ vs.\ MinMaxScaler $0.6323 \pm 0.0157$), whereas under $10\%$ Train+Test outliers, $k$-Means ARI drops across all scalers ($0.4949 \pm 0.0038$ StandardScaler, $0.4516 \pm 0.0457$ RobustScaler, $0.4414 \pm 0.0506$ MinMaxScaler, $0.3260 \pm 0.0738$ Raw).
+    \item \textbf{SRQ4 (Dimensionality Stress):} Per-seed two-stage pruning ($|r| < 0.90$ then iterative $\text{VIF} \le 10$) reduces mean max VIF from $313{,}596.95 \pm 7{,}161.70$ ($16$ features) to $6.21 \pm 0.24$ ($7$ features), and is associated with a $+0.0152$ Gaussian Naive Bayes gain ($0.9071 \pm 0.0068 \to 0.9223 \pm 0.0058$) alongside preserved DT ($0.9206 \pm 0.0036$) and $k$-NN ($0.9319 \pm 0.0057$) Macro-F1. Unweighted $k$-Means ARI drops to $0.5010 \pm 0.0033$ because pruning redundant size features lowers the relative Euclidean weight of overall grain size against overlapping shape ratios. Reducing to PCA-2 lowers supervised Macro-F1 to $0.8501$--$0.8579$ while retaining $0.6871$ $k$-Means ARI.
 \end{itemize}
 
 \begin{table}[htbp]
     \centering
-    \footnotesize
+    \scriptsize
     \caption{Consolidated 10-Seed Robustness Metrics (Mean $\pm$ SD) Across SRQ1--SRQ4.}
     \label{tab:stress_summary}
-    \setlength{\tabcolsep}{3.0pt}
-    \begin{tabularx}{\linewidth}{@{} l >{\raggedright\arraybackslash}p{3.5cm} cccc >{\raggedright\arraybackslash}X @{}}
+    \setlength{\tabcolsep}{2.2pt}
+    \begin{tabularx}{\linewidth}{@{} l >{\raggedright\arraybackslash}p{2.65cm} cccc >{\raggedright\arraybackslash}X @{}}
         \toprule
-        \textbf{Experiment} & \textbf{Condition / Level} & \textbf{DT F1} & \textbf{$k$-NN F1} & \textbf{GNB F1} & \textbf{KM ARI} & \textbf{Key Finding} \\
+        \textbf{Exp.} & \textbf{Condition / Level} & \textbf{DT F1} & \textbf{$k$-NN F1} & \textbf{GNB F1} & \textbf{KM ARI$^{\dagger}$} & \textbf{Key Finding} \\
         \midrule
-        \multirow{4}{*}{\textbf{SRQ1: MCAR}} & Clean ($0\%$) & $0.9198\pm.004$ & $0.9326\pm.005$ & $0.9071\pm.007$ & $0.6671\pm.000$ & Uncorrupted baseline \\
-        & $10\%$ MCAR (Median) & $0.9008\pm.005$ & $0.9156\pm.004$ & $0.9001\pm.007$ & $0.6315\pm.029$ & Within $0.02$ DT limit \\
-        & $20\%$ MCAR (KNN / Med) & $0.9078$ / $.8812$ & $0.9236$ / $.8999$ & $0.9043$ / $.8940$ & $0.6703$ / $.5936$ & KNN stays $<0.02$ drop \\
-        & $30\%$ MCAR (KNN / Med) & $0.8929$ / $.8556$ & $0.9112$ / $.8772$ & $0.8918$ / $.8854$ & $0.6574$ / $.5528$ & Paired DT diff $-0.0373$ \\
+        \multirow{4}{*}{\textbf{SRQ1}} & Clean ($0\%$) & $0.9198\pm.004$ & $0.9326\pm.005$ & $0.9071\pm.007$ & $0.6672\pm.000$ & Uncorrupted baseline \\
+        & $10\%$ MCAR (Med) & $0.9008\pm.005$ & $0.9156\pm.004$ & $0.9001\pm.007$ & $0.6404\pm.005$ & Within $0.02$ DT limit \\
+        & $20\%$ MCAR (KNN/Med) & $0.9078/.8812$ & $0.9236/.8999$ & $0.9043/.8940$ & $0.6719/.6059$ & KNN stays $<0.02$ drop \\
+        & $30\%$ MCAR (KNN/Med) & $0.8929/.8556$ & $0.9112/.8772$ & $0.8918/.8854$ & $0.6489/.5612$ & KNN wins $10/10$ seeds \\
         \midrule
-        \multirow{2}{*}{\textbf{SRQ2: Outlier}} & $20\%$ Train-Only ($+8\sigma$) & $\mathbf{0.9168\pm.004}$ & $\mathbf{0.9324\pm.005}$ & $0.8286\pm.041$ & $0.2732\pm.045$ & Clean test saves $k$-NN \\
-        & $20\%$ Train+Test ($+8\sigma$) & $\mathbf{0.9053\pm.003}$ & $0.7890\pm.006$ & $0.7058\pm.040$ & $0.2732\pm.045$ & Test spikes crash $k$-NN \\
+        \multirow{2}{*}{\textbf{SRQ2}} & $20\%$ Train-Only ($+8\sigma$) & $\mathbf{0.9168\pm.004}$ & $\mathbf{0.9324\pm.005}$ & $0.8286\pm.041$ & $0.2534\pm.028$ & Clean test protects $k$-NN \\
+        & $20\%$ Train+Test ($+8\sigma$) & $\mathbf{0.9053\pm.003}$ & $0.7890\pm.006$ & $0.7058\pm.040$ & $0.2534\pm.028$ & Test spikes degrade $k$-NN \\
         \midrule
-        \multirow{3}{*}{\textbf{SRQ3: Scaling}} & Raw Unscaled (Clean) & $0.9196\pm.004$ & $0.7205\pm.007$ & $0.7670\pm.007$ & $0.3826\pm.006$ & Distance collapse \\
-        & RobustScaler (Clean) & $0.9198\pm.004$ & $0.9317\pm.004$ & $0.9071\pm.007$ & $\mathbf{0.6774\pm.000}$ & Peak clean clustering ARI \\
-        & StdScaler ($10\%$ Outliers) & $0.9091\pm.005$ & $0.8619\pm.004$ & $0.8051\pm.017$ & $0.4869\pm.030$ & Robust ARI $0.4302\pm.069$ \\
+        \multirow{3}{*}{\textbf{SRQ3}} & Raw Unscaled (Clean) & $0.9196\pm.004$ & $0.7205\pm.007$ & $0.7670\pm.007$ & $0.3797\pm.004$ & 1D size bias; Sil $0.5347$ \\
+        & RobustScaler (Clean) & $0.9198\pm.004$ & $0.9317\pm.004$ & $0.9071\pm.007$ & $\mathbf{0.6772\pm.001}$ & Peak clean clustering ARI \\
+        & StdScaler ($10\%$ Out.) & $0.9091\pm.005$ & $0.8619\pm.004$ & $0.8051\pm.017$ & $0.4949\pm.004$ & Robust $.4516$; MinMax $.4414$ \\
         \midrule
-        \multirow{3}{*}{\textbf{SRQ4: Feature}} & Full 16 Features & $0.9198\pm.004$ & $0.9326\pm.005$ & $0.9071\pm.007$ & $0.6670\pm.000$ & VIF $313{,}596.95\pm7{,}162$ \\
-        & Pruned 8 (Train-Only) & $0.9201\pm.004$ & $0.9325\pm.005$ & $\mathbf{0.9206\pm.005}$ & $0.4900\pm.001$ & VIF $75.32$; GNB $+0.0136$ \\
+        \multirow{3}{*}{\textbf{SRQ4}} & Full 16 Features & $0.9198\pm.004$ & $0.9326\pm.005$ & $0.9071\pm.007$ & $0.6672\pm.000$ & VIF $313{,}597\pm7{,}162$ \\
+        & Pruned 7 ($\text{VIF}\le 10$) & $0.9206\pm.004$ & $0.9319\pm.006$ & $\mathbf{0.9223\pm.006}$ & $0.5010\pm.003$ & VIF $6.21$; GNB $+0.0152$ \\
         & PCA 2 Components & $0.8501\pm.007$ & $0.8579\pm.007$ & $0.8541\pm.007$ & $0.6871\pm.002$ & Shape cues discarded \\
         \bottomrule
     \end{tabularx}
+    \par\vspace{4pt}\noindent\parbox{\linewidth}{\scriptsize $^{\dagger}$Clustering SDs such as $\pm.000$ on clean $k$-Means ($\text{n\_init}=10$) reflect centroid-initialization stability across seeds on the fixed full dataset ($N=13{,}543$), whereas supervised SDs combine split and corruption variance.}
 \end{table}
 
 \begin{figure}[htbp]
@@ -715,7 +717,7 @@ Table~\ref{tab:stress_summary} consolidates all $10$-seed stress results (mean $
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=0.88\linewidth]{fig16_feature_reduction_stress}
-    \caption{SRQ4 ($10$-seed mean $\pm 1\text{ SD}$): Feature reduction showing GNB improvement on the $8$-feature relevance-pruned subset and PCA-2 F1 loss.}
+    \caption{SRQ4 ($10$-seed mean $\pm 1\text{ SD}$): Feature reduction showing GNB improvement on the $7$-feature $\text{VIF} \le 10$ subset and PCA-2 F1 loss.}
     \label{fig:stress_features}
 \end{figure}
 
@@ -725,27 +727,27 @@ Table~\ref{tab:stress_summary} consolidates all $10$-seed stress results (mean $
 \section{Comparative Analysis}
 \label{sec:comparative_analysis}
 
-Table~\ref{tab:master_comparison} synthesizes $10$-seed degradation drops relative to each algorithm's own $10$-seed clean baseline.
+Table~\ref{tab:master_comparison} synthesizes $10$-seed degradation drops relative to each algorithm's own $10$-seed clean baseline, including both $30\%$ MCAR imputation methods and the $7$-feature $\text{VIF} \le 10$ subset.
 
 \begin{table}[htbp]
     \centering
-    \footnotesize
+    \scriptsize
     \caption{Master 10-Seed Comparative Analysis Matrix Across Paradigms.}
     \label{tab:master_comparison}
-    \setlength{\tabcolsep}{2.8pt}
-    \begin{tabularx}{\linewidth}{@{} >{\raggedright\arraybackslash}p{2.9cm} c c c c c >{\raggedright\arraybackslash}X @{}}
+    \setlength{\tabcolsep}{2.0pt}
+    \begin{tabularx}{\linewidth}{@{} >{\raggedright\arraybackslash}p{2.35cm} ccccccc >{\raggedright\arraybackslash}X @{}}
         \toprule
-        \textbf{Model Algorithm} & \textbf{Clean F1} & \textbf{30\% MCAR} & \textbf{20\% Out. (Tr)} & \textbf{20\% Out. (Tr+Te)} & \textbf{Raw Drop} & \textbf{Primary Vulnerability and Optimal Use} \\
+        \textbf{Model Algorithm} & \shortstack{\textbf{Clean}\\\textbf{F1}} & \shortstack{\textbf{30\%}\\\textbf{(Med)}} & \shortstack{\textbf{30\%}\\\textbf{(KNN)}} & \shortstack{\textbf{20\% Out}\\\textbf{(Tr)}} & \shortstack{\textbf{20\% Out}\\\textbf{(Tr+Te)}} & \shortstack{\textbf{Raw}\\\textbf{Drop}} & \shortstack{\textbf{Pruned-7}\\\textbf{Diff}} & \textbf{Primary Vulnerability and Optimal Use} \\
         \midrule
-        \textbf{Decision Tree (Tuned)} & $0.9198$ & $-0.0642$ & $\mathbf{-0.0030}$ & $\mathbf{-0.0145}$ & $\mathbf{-0.0002}$ & Variance under missingness; best for unscaled/noisy inputs. \\
-        \textbf{$k$-NN ($k=7$)} & $\mathbf{0.9326}$ & $-0.0554$ & $\mathbf{-0.0002}$ & $-0.1436$ & $-0.2121$ & Collapses on raw scales and test spikes; best on clean scaled data. \\
-        \textbf{Gaussian NB} & $0.9071$ & $\mathbf{-0.0216}$ & $-0.0784$ & $-0.2012$ & $-0.1400$ & Variance inflation by spikes; gains $+0.0136$ from pruning. \\
-        \textbf{Depth-4 Rule Extr.} & $0.8053$ & $-0.2367$ & $-0.0549$ & $-0.0698$ & $\mathbf{0.0000}$ & Zero recall on \texttt{BARBUNYA} (Seed 42); quick transparent gating. \\
+        \textbf{Decision Tree (Tuned)} & $0.9198$ & $-.0642$ & $-.0269$ & $\mathbf{-.0030}$ & $\mathbf{-.0145}$ & $\mathbf{-.0002}$ & $+.0008$ & Median missingness; best for unscaled or noisy inputs. \\
+        \textbf{$k$-NN ($k=7$)} & $\mathbf{0.9326}$ & $-.0554$ & $-.0214$ & $\mathbf{-.0002}$ & $-.1436$ & $-.2121$ & $-.0007$ & Raw scales and test spikes; best on clean scaled data. \\
+        \textbf{Gaussian NB} & $0.9071$ & $\mathbf{-.0216}$ & $\mathbf{-.0152}$ & $-.0784$ & $-.2012$ & $-.1400$ & $\mathbf{+.0152}$ & Spike variance inflation; aided by $\text{VIF}\le 10$ pruning. \\
+        \textbf{Depth-4 Rule Extr.} & $0.8053$ & $-.2367$ & $-.0667$ & $-.0549$ & $-.0698$ & $\mathbf{.0000}$ & $-.0509$ & Zero recall on \texttt{BARBUNYA} (Seed 42); quick transparent gating. \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
-Decision Trees preserve rank order under strictly monotonic scalings ($0.0002$ drop on Raw inputs) and isolate $+8\sigma$ spikes in extreme leaves ($0.0145$ Train+Test drop). Conversely, $k$-NN depends directly on test-query coordinates, surviving contaminated training sets ($0.0002$) yet dropping $0.1436$ when test queries experience sensor spikes.
+Decision Trees preserve rank order under strictly monotonic scalings ($0.0002$ drop on Raw inputs) and isolate $+8\sigma$ spikes in extreme leaves ($0.0145$ Train+Test drop). Conversely, $k$-NN depends directly on test-query coordinates, surviving contaminated training sets ($0.0002$) yet dropping $0.1436$ when test queries experience sensor spikes. In clustering, unscaled raw distance produces high apparent Silhouette ($0.5347$) only because \texttt{Area} magnitude forces compact 1D size intervals while distorting cultivar separation ($\text{ARI}=0.3797$), and pruning redundant size dimensions alters equal-feature weighting so $k$-Means ARI falls from $0.6672$ to $0.5010$.
 
 % ==============================================================================
 % SECTION 8: FIVE KEY FINDINGS
@@ -755,10 +757,10 @@ Decision Trees preserve rank order under strictly monotonic scalings ($0.0002$ d
 
 \begin{enumerate}[leftmargin=1.5em]
     \item \textbf{The 100\% BOMBAY Outlier Paradox:} All $522$ \texttt{BOMBAY} beans ($100.0\%$) exceed the global \texttt{Area} upper IQR threshold ($99{,}031.25$), yet every classifier achieves $1.0000$ F1 on \texttt{BOMBAY} and DBSCAN isolates $487$ \texttt{BOMBAY} grains with zero contamination. Global univariate outlier pruning would erase a distinct biological variety.
-    \item \textbf{Unscaled Distance Collapse:} A $75.5\text{M}\times$ \texttt{Area}/\texttt{ShapeFactor2} disparity ($78.2\text{M}\times$ global max/min) reduces unscaled Euclidean 10-NN overlap with StandardScaler to $0.0151$, cuts neighbor purity by $0.2498$, and drops $k$-NN Macro-F1 by $0.2121$.
-    \item \textbf{Naive Bayes Gain Under Collinearity Pruning:} Train-only relevance pruning cuts mean max VIF from $313{,}596.95$ to $75.32$ and raises Gaussian Naive Bayes Macro-F1 by $+0.0136$ ($0.9071 \to 0.9206$) by reducing redundant likelihood products across correlated size metrics.
-    \item \textbf{Train-Only vs. Train+Test Outlier Asymmetry:} At $20\%$ $+8\sigma$ spikes, Decision Trees lose only $0.0030$ (Train-Only) and $0.0145$ (Train+Test), whereas $k$-NN holds steady on Train-Only ($0.0002$) but drops $0.1436$ on Train+Test spikes while $k$-Means ARI falls to $0.2732$.
-    \item \textbf{Full-Donor $k$-NN Imputation Advantage:} Evaluated on paired MCAR masks with all $10{,}834$ standardized training donors, $k$-NN imputation beats Median imputation across every missingness fraction, keeping Decision Tree within the $0.02$ graceful threshold through $20\%$ MCAR and gaining $+0.0373 \pm 0.0067$ F1 at $30\%$ MCAR.
+    \item \textbf{Unscaled Distance Collapse:} A $75.5\text{M}\times$ \texttt{Area}/\texttt{ShapeFactor2} disparity ($78.2\text{M}\times$ global max/min) reduces unscaled Euclidean 10-NN overlap with StandardScaler to $0.0151$, cuts neighbor purity by $0.2498$, and drops $k$-NN Macro-F1 by $0.2121$, while raw $k$-Means ARI falls to $0.3797$ despite an inflated $0.5347$ Silhouette from 1D size clustering.
+    \item \textbf{Naive Bayes Gain Under Iterative VIF Pruning:} Two-stage train-only pruning ($|r|<0.90$ then $\text{VIF}\le 10$) reduces mean max VIF from $313{,}596.95$ to $6.21$ across $7$ retained features and is associated with a $+0.0152$ Gaussian Naive Bayes Macro-F1 gain ($0.9071 \to 0.9223$) as collinear size proxies are removed from the independence likelihoods.
+    \item \textbf{Train-Only vs. Train+Test Outlier Asymmetry:} At $20\%$ $+8\sigma$ spikes, Decision Trees lose only $0.0030$ (Train-Only) and $0.0145$ (Train+Test), whereas $k$-NN holds steady on Train-Only ($0.0002$) but drops $0.1436$ on Train+Test spikes while $k$-Means ARI falls from $0.6672$ to $0.2534$.
+    \item \textbf{Full-Donor $k$-NN Imputation Advantage:} Evaluated on paired MCAR masks with full standardized training donors (and \texttt{is\_train=True} self-exclusion in clustering), $k$-NN imputation beats Median imputation in all $10$ paired seeds across every fraction, keeping Decision Tree within the $0.02$ graceful threshold through $20\%$ MCAR and gaining $+0.0373 \pm 0.0067$ F1 ($+0.0876 \pm 0.0056$ $k$-Means ARI) at $30\%$ MCAR.
 \end{enumerate}
 
 % ==============================================================================
@@ -767,7 +769,20 @@ Decision Trees preserve rank order under strictly monotonic scalings ($0.0002$ d
 \section{Limitations and Conclusion}
 \label{sec:conclusion}
 
-Three limitations bound these findings: (1) UCI Dry Bean imagery uses uniform lighting and clean silhouettes, omitting color, surface texture, and broken-seed occlusions; (2) our MCAR protocol assumes uniform missingness rather than sensor-dependent MNAR dropout; and (3) supervised single-split tuning on Seed 42 (\texttt{Depth-4 Tree Rule Extraction}) exhibits $0.0657$ SD across seeds due to greedy shallow boundary shifts on \texttt{BARBUNYA}.
+\subsection{Answers to Core Research Questions (RQ1--RQ4)}
+\label{subsec:rq_answers}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{RQ1 (Dominant Patterns):} Train-split PCA extracts two orthogonal geometric axes explaining $81.90\%$ of variance: overall grain size (PC1, $55.54\%$) and shape/elongation (PC2, $26.35\%$), with four components reaching $95.04\%$.
+    \item \textbf{RQ2 (Informative Attributes):} Individually, \texttt{ConvexArea} (rank $2.0$), \texttt{Perimeter} ($2.5$), and \texttt{Area} ($2.5$) carry the strongest discriminative signal, but multicollinearity reaches $\text{VIF}=312{,}244.60$. Two-stage pruning yields $7$ strictly non-redundant predictors (\texttt{ConvexArea}, \texttt{ShapeFactor1}, \texttt{Compactness}, \texttt{roundness}, \texttt{ShapeFactor4}, \texttt{Solidity}, \texttt{Extent}; Seed-42 max $\text{VIF}=6.45$).
+    \item \textbf{RQ3 (Groupings and Overlaps):} \texttt{BOMBAY} forms an isolated high-size density island ($487$ pure grains in DBSCAN Cluster 1; $1.0000$ F1 across all classifiers), whereas \texttt{SIRA}/\texttt{DERMASON} ($108$ mutual $k$-NN test confusions) and \texttt{BARBUNYA}/\texttt{CALI} ($0.0000$ Depth-4 rule recall on \texttt{BARBUNYA}) share continuous overlapping manifolds.
+    \item \textbf{RQ4 (Resilient Architectures):} $k$-NN ($k=7$) leads on clean normalized pipelines ($0.9326$ Macro-F1), whereas tuned Decision Trees provide superior operational stability across unscaled inputs and deployment-time sensor spikes.
+\end{itemize}
+
+\subsection{Limitations and Practical Recommendations}
+\label{subsec:limitations_rec}
+
+Four study limitations bound these conclusions: (1) all $13{,}543$ samples come from a single laboratory optical setup with uniform backgrounds, omitting broken kernels, dust debris, color texture, and field cultivar ratios; (2) SRQ1 models synthetic MCAR dropout rather than correlated or Missing Not at Random (MNAR) sensor occlusions; (3) SRQ2 applies fixed $+8\sigma$ spikes to $3$ random attributes rather than gradual optical drift or multi-sensor saturation; and (4) unweighted Euclidean clustering in SRQ4 down-weights grain size when redundant size attributes are pruned ($\text{ARI}: 0.6672 \to 0.5010$).
 
 For practical agricultural sorting, pipelines must normalize features before any distance-based modeling, rely on full-donor standardized $k$-NN imputation when handling missing telemetry up to $20\%$, and favor Decision Trees when uncalibrated scales or deployment sensor spikes cannot be ruled out.
 

@@ -777,7 +777,7 @@ def run_stress_test_missing_data(df_clean, fractions=[0.0, 0.05, 0.10, 0.20, 0.3
 
                     X_tr_s = fast_knn_impute_vectorized(X_tr_scaled_nan, X_tr_scaled_nan, k=5, is_train=True)
                     X_te_s = fast_knn_impute_vectorized(X_tr_scaled_nan, X_te_scaled_nan, k=5, is_train=False)
-                    X_fl_s = fast_knn_impute_vectorized(X_tr_scaled_nan, X_fl_scaled_nan, k=5, is_train=False)
+                    X_fl_s = fast_knn_impute_vectorized(X_fl_scaled_nan, X_fl_scaled_nan, k=5, is_train=True)
 
                 dt = DecisionTreeClassifier(max_depth=10, min_samples_leaf=5, random_state=seed)
                 dt.fit(X_tr_s, y_tr)
@@ -795,7 +795,7 @@ def run_stress_test_missing_data(df_clean, fractions=[0.0, 0.05, 0.10, 0.20, 0.3
                 knn_clf.fit(X_tr_s, y_tr)
                 knn_f1 = float(f1_score(y_te, knn_clf.predict(X_te_s), average="macro", zero_division=0))
 
-                km = KMeans(n_clusters=7, random_state=seed, n_init=5)
+                km = KMeans(n_clusters=7, random_state=seed, n_init=10)
                 km_labels = km.fit_predict(X_fl_s)
                 km_ari = float(adjusted_rand_score(y_fl, km_labels))
                 km_sil = float(silhouette_score(X_fl_s, km_labels, sample_size=3000, random_state=seed))
@@ -941,7 +941,7 @@ def run_stress_test_outliers(df_clean, rates=[0.0, 0.05, 0.10, 0.20], seeds=SEED
             X_te_corrupt_s = scaler.transform(X_te_corrupt)
             X_fl_s = scaler.fit_transform(X_fl_corrupt)
 
-            km = KMeans(n_clusters=7, random_state=seed, n_init=5)
+            km = KMeans(n_clusters=7, random_state=seed, n_init=10)
             km_labels = km.fit_predict(X_fl_s)
             km_ari = float(adjusted_rand_score(y_fl, km_labels))
             km_sil = float(silhouette_score(X_fl_s, km_labels, sample_size=3000, random_state=seed))
@@ -1115,7 +1115,7 @@ def run_stress_test_scaling(df_clean, seeds=SEEDS, output_prefix="results/tables
                 knn = KNeighborsClassifier(n_neighbors=7)
                 knn.fit(X_tr_s, y_tr)
 
-                km = KMeans(n_clusters=7, random_state=seed, n_init=5)
+                km = KMeans(n_clusters=7, random_state=seed, n_init=10)
                 km_labels = km.fit_predict(X_fl_s)
                 km_ari = float(adjusted_rand_score(y_fl, km_labels))
                 km_sil = float(silhouette_score(X_fl_s, km_labels, sample_size=3000, random_state=seed))
@@ -1167,8 +1167,8 @@ def plot_stress_test_scaling(df_res, output_prefix="results/figures/fig15_scalin
     axes[0].set_xticklabels(scaler_order, fontsize=10, fontweight="bold")
     axes[0].set_ylabel("Macro-F1 Score", fontsize=10, fontweight="bold")
     axes[0].set_title("Classifier Sensitivity to Scaling (Clean vs 10% Outliers)", fontsize=11, fontweight="bold")
-    axes[0].set_ylim(0, 1.05)
-    axes[0].legend(loc="lower left", frameon=True, fontsize=8.5)
+    axes[0].set_ylim(0, 1.18)
+    axes[0].legend(loc="upper center", ncol=2, frameon=True, fontsize=8.5)
 
     axes[1].bar(x_pos - bar_width, clean_sub["KMeans_ARI"], yerr=clean_sub.get("KMeans_ARI_Std", None), capsize=3, width=bar_width * 0.9, label="k-Means ARI (Clean)", color="#c0392b", alpha=0.9)
     axes[1].bar(x_pos, corrupt_sub["KMeans_ARI"], yerr=corrupt_sub.get("KMeans_ARI_Std", None), capsize=3, width=bar_width * 0.9, label="k-Means ARI (10% Outliers)", color="#f5b7b1", alpha=0.9, hatch="//")
@@ -1229,20 +1229,32 @@ def run_stress_test_feature_reduction(df_clean, seeds=SEEDS, output_prefix="resu
         rank_order = pd.DataFrame({"Feature": features, "Score": comb_ranks, "MI": mi_vals}).sort_values(by=["Score", "MI"], ascending=[True, False])["Feature"].tolist()
 
         corr_tr = X_tr.corr(method="pearson").abs()
-        seed_pruned_8 = []
+        seed_corr_pruned = []
         for f in rank_order:
-            if not any(corr_tr.loc[f, s] >= 0.90 for s in seed_pruned_8):
-                seed_pruned_8.append(f)
-            if len(seed_pruned_8) == 8:
+            if not any(corr_tr.loc[f, s] >= 0.90 for s in seed_corr_pruned):
+                seed_corr_pruned.append(f)
+
+        seed_vif_pruned = list(seed_corr_pruned)
+        while len(seed_vif_pruned) > 1:
+            sc_v = StandardScaler()
+            X_v_s = pd.DataFrame(sc_v.fit_transform(X_tr[seed_vif_pruned]), columns=seed_vif_pruned)
+            curr_vifs = {}
+            for col in seed_vif_pruned:
+                X_r = X_v_s.drop(columns=[col])
+                r2 = LinearRegression().fit(X_r, X_v_s[col]).score(X_r, X_v_s[col])
+                curr_vifs[col] = 1.0 / (1.0 - r2) if r2 < 1.0 else 1e6
+            max_c = max(curr_vifs, key=curr_vifs.get)
+            if curr_vifs[max_c] <= 10.0:
                 break
+            seed_vif_pruned.remove(max_c)
 
         vif_full_val = compute_max_vif(X_tr)
-        vif_pruned_val = compute_max_vif(X_tr[seed_pruned_8])
+        vif_pruned_val = compute_max_vif(X_tr[seed_vif_pruned])
 
         scaler_sel = StandardScaler()
-        X_tr_sel = scaler_sel.fit_transform(X_tr[seed_pruned_8])
-        X_te_sel = scaler_sel.transform(X_te[seed_pruned_8])
-        X_fl_sel = scaler_sel.fit_transform(X_fl[seed_pruned_8])
+        X_tr_sel = scaler_sel.fit_transform(X_tr[seed_vif_pruned])
+        X_te_sel = scaler_sel.transform(X_te[seed_vif_pruned])
+        X_fl_sel = scaler_sel.fit_transform(X_fl[seed_vif_pruned])
 
         pca4 = PCA(n_components=4, random_state=seed)
         X_tr_pca4 = pca4.fit_transform(X_tr_std)
@@ -1256,7 +1268,7 @@ def run_stress_test_feature_reduction(df_clean, seeds=SEEDS, output_prefix="resu
 
         subsets = [
             ("16 Full Features", 16, X_tr_std, X_te_std, X_fl_std, vif_full_val),
-            ("8-Feature Relevance Pruned", len(seed_pruned_8), X_tr_sel, X_te_sel, X_fl_sel, vif_pruned_val),
+            ("VIF<=10 Pruned", len(seed_vif_pruned), X_tr_sel, X_te_sel, X_fl_sel, vif_pruned_val),
             ("PCA 4 Components", 4, X_tr_pca4, X_te_pca4, X_fl_pca4, 1.0),
             ("PCA 2 Components", 2, X_tr_pca2, X_te_pca2, X_fl_pca2, 1.0),
         ]
@@ -1274,7 +1286,7 @@ def run_stress_test_feature_reduction(df_clean, seeds=SEEDS, output_prefix="resu
             knn = KNeighborsClassifier(n_neighbors=7)
             knn.fit(tr_data, y_tr)
 
-            km = KMeans(n_clusters=7, random_state=seed, n_init=5)
+            km = KMeans(n_clusters=7, random_state=seed, n_init=10)
             km_labels = km.fit_predict(fl_data)
             km_ari = float(adjusted_rand_score(y_fl, km_labels))
             km_sil = float(silhouette_score(fl_data, km_labels, sample_size=3000, random_state=seed))
@@ -1303,7 +1315,7 @@ def run_stress_test_feature_reduction(df_clean, seeds=SEEDS, output_prefix="resu
     for col in num_cols:
         agg_mean[f"{col}_Std"] = agg_std[col]
 
-    order_map = {"16 Full Features": 0, "8-Feature Relevance Pruned": 1, "PCA 4 Components": 2, "PCA 2 Components": 3}
+    order_map = {"16 Full Features": 0, "VIF<=10 Pruned": 1, "PCA 4 Components": 2, "PCA 2 Components": 3}
     agg_mean["SortOrder"] = agg_mean["Feature_Set"].map(order_map)
     agg_mean = agg_mean.sort_values("SortOrder").drop(columns=["SortOrder"]).reset_index(drop=True)
     agg_mean.to_csv(f"{output_prefix}.csv", index=False)
@@ -1316,7 +1328,11 @@ def plot_stress_test_feature_reduction(df_res, output_prefix="results/figures/fi
     fig, axes = plt.subplots(1, 2, figsize=(15, 6), dpi=300)
 
     sets = df_res["Feature_Set"].tolist()
-    display_labels = [s.replace(" Full ", "\nFull ").replace("-Feature ", "-Feature\n").replace("PCA 4 ", "PCA 4\n").replace("PCA 2 ", "PCA 2\n") for s in sets]
+    dims = df_res["Dimensions"].tolist()
+    display_labels = [
+        f"{int(d)}-Feature\nVIF<=10 Pruned" if "VIF" in s else s.replace(" Full ", "\nFull ").replace("PCA 4 ", "PCA 4\n").replace("PCA 2 ", "PCA 2\n")
+        for s, d in zip(sets, dims)
+    ]
     x_pos = np.arange(len(sets))
     bar_width = 0.20
 
@@ -1329,8 +1345,8 @@ def plot_stress_test_feature_reduction(df_res, output_prefix="results/figures/fi
     axes[0].set_xticklabels(display_labels, fontsize=9.5, fontweight="bold")
     axes[0].set_ylabel("Macro-F1 Score", fontsize=10, fontweight="bold")
     axes[0].set_title("Classifier Macro-F1 Across Feature Representations (10-Seed Mean +/- 1SD)", fontsize=11, fontweight="bold")
-    axes[0].set_ylim(0, 1.05)
-    axes[0].legend(loc="lower left", frameon=True, fontsize=8.5)
+    axes[0].set_ylim(0, 1.18)
+    axes[0].legend(loc="upper center", ncol=2, frameon=True, fontsize=8.5)
 
     axes[1].plot(x_pos, df_res["KMeans_ARI"], marker="o", color="#c0392b", linewidth=2.2, markersize=7, label="k-Means ARI")
     if "KMeans_ARI_Std" in df_res.columns:
@@ -1344,8 +1360,8 @@ def plot_stress_test_feature_reduction(df_res, output_prefix="results/figures/fi
     axes[1].set_xticklabels(display_labels, fontsize=9.5, fontweight="bold")
     axes[1].set_ylabel("Clustering Validation Metric", fontsize=10, fontweight="bold")
     axes[1].set_title("k-Means Recovery vs Feature Space Compression (10-Seed Mean +/- 1SD)", fontsize=11, fontweight="bold")
-    axes[1].set_ylim(-0.05, 0.75)
-    axes[1].legend(loc="upper right", frameon=True, fontsize=9)
+    axes[1].set_ylim(-0.05, 0.78)
+    axes[1].legend(loc="lower left", frameon=True, fontsize=9)
 
     plt.tight_layout()
     plt.savefig(f"{output_prefix}.png", dpi=300, bbox_inches="tight")
@@ -1364,6 +1380,11 @@ def build_master_comparative_table(clf_comp, miss_df, out_df, scal_df, feat_df):
     miss_rule_drop = clean_rule - float(miss_df[(miss_df["Missing_Fraction"] == 0.30) & (miss_df["Imputer"] == "Median")]["Rule_Macro_F1"].values[0])
     miss_gnb_drop = clean_gnb - float(miss_df[(miss_df["Missing_Fraction"] == 0.30) & (miss_df["Imputer"] == "Median")]["GNB_Macro_F1"].values[0])
     miss_knn_drop = clean_knn - float(miss_df[(miss_df["Missing_Fraction"] == 0.30) & (miss_df["Imputer"] == "Median")]["KNN_Macro_F1"].values[0])
+
+    miss_dt_drop_knn = clean_dt - float(miss_df[(miss_df["Missing_Fraction"] == 0.30) & (miss_df["Imputer"] == "KNN")]["DT_Macro_F1"].values[0])
+    miss_rule_drop_knn = clean_rule - float(miss_df[(miss_df["Missing_Fraction"] == 0.30) & (miss_df["Imputer"] == "KNN")]["Rule_Macro_F1"].values[0])
+    miss_gnb_drop_knn = clean_gnb - float(miss_df[(miss_df["Missing_Fraction"] == 0.30) & (miss_df["Imputer"] == "KNN")]["GNB_Macro_F1"].values[0])
+    miss_knn_drop_knn = clean_knn - float(miss_df[(miss_df["Missing_Fraction"] == 0.30) & (miss_df["Imputer"] == "KNN")]["KNN_Macro_F1"].values[0])
 
     out_tt = out_df[out_df["Condition"] == "Train+Test"] if "Condition" in out_df.columns else out_df
     out_to = out_df[out_df["Condition"] == "Train-Only"] if "Condition" in out_df.columns else out_df
@@ -1384,59 +1405,64 @@ def build_master_comparative_table(clf_comp, miss_df, out_df, scal_df, feat_df):
     scal_gnb_raw_drop = clean_gnb - float(raw_clean_scal[raw_clean_scal["Scaler"] == "Raw (Unscaled)"]["GNB_Macro_F1"].values[0])
     scal_knn_raw_drop = clean_knn - float(raw_clean_scal[raw_clean_scal["Scaler"] == "Raw (Unscaled)"]["KNN_Macro_F1"].values[0])
 
-    feat_dt_8_diff = float(feat_df[feat_df["Feature_Set"] == "8-Feature Relevance Pruned"]["DT_Macro_F1"].values[0]) - clean_dt
-    feat_rule_8_diff = float(feat_df[feat_df["Feature_Set"] == "8-Feature Relevance Pruned"]["Rule_Macro_F1"].values[0]) - clean_rule
-    feat_gnb_8_diff = float(feat_df[feat_df["Feature_Set"] == "8-Feature Relevance Pruned"]["GNB_Macro_F1"].values[0]) - clean_gnb
-    feat_knn_8_diff = float(feat_df[feat_df["Feature_Set"] == "8-Feature Relevance Pruned"]["KNN_Macro_F1"].values[0]) - clean_knn
+    pruned_row = feat_df[feat_df["Feature_Set"] == "VIF<=10 Pruned"].iloc[0]
+    feat_dt_diff = float(pruned_row["DT_Macro_F1"]) - clean_dt
+    feat_rule_diff = float(pruned_row["Rule_Macro_F1"]) - clean_rule
+    feat_gnb_diff = float(pruned_row["GNB_Macro_F1"]) - clean_gnb
+    feat_knn_diff = float(pruned_row["KNN_Macro_F1"]) - clean_knn
 
     master_records = [
         {
             "Model_Algorithm": "Decision Tree (Tuned)",
             "Paradigm": "Axis-Aligned Tree",
             "Clean_Baseline_Macro_F1": clean_dt,
-            "Drop_at_30pct_MCAR": miss_dt_drop,
+            "Drop_at_30pct_MCAR_Median": miss_dt_drop,
+            "Drop_at_30pct_MCAR_KNN": miss_dt_drop_knn,
             "Drop_at_20pct_Outliers_TrainOnly": out_dt_drop_to,
             "Drop_at_20pct_Outliers_TrainTest": out_dt_drop_tt,
             "Raw_Scale_Distortion_Drop": scal_dt_raw_drop,
-            "Pruned_8Feat_Diff": feat_dt_8_diff,
-            "Primary_Vulnerability": "High variance under deep trees",
-            "Optimal_Stress_Condition": "Scale-invariant, robust to monotonic noise"
+            "Pruned_VIF10_Diff": feat_dt_diff,
+            "Primary_Vulnerability": "Variance under severe missingness",
+            "Optimal_Stress_Condition": "Scale-invariant, outlier-resilient pipelines"
         },
         {
             "Model_Algorithm": "Depth-4 Tree Rule Extraction",
             "Paradigm": "Interpretable Tree",
             "Clean_Baseline_Macro_F1": clean_rule,
-            "Drop_at_30pct_MCAR": miss_rule_drop,
+            "Drop_at_30pct_MCAR_Median": miss_rule_drop,
+            "Drop_at_30pct_MCAR_KNN": miss_rule_drop_knn,
             "Drop_at_20pct_Outliers_TrainOnly": out_rule_drop_to,
             "Drop_at_20pct_Outliers_TrainTest": out_rule_drop_tt,
             "Raw_Scale_Distortion_Drop": scal_rule_raw_drop,
-            "Pruned_8Feat_Diff": feat_rule_8_diff,
+            "Pruned_VIF10_Diff": feat_rule_diff,
             "Primary_Vulnerability": "Zero recall on overlapping minority classes (BARBUNYA)",
-            "Optimal_Stress_Condition": "Rapid white-box audit and fast inference"
+            "Optimal_Stress_Condition": "Fast transparent gating"
         },
         {
             "Model_Algorithm": "Gaussian Naive Bayes",
             "Paradigm": "Generative Probabilistic",
             "Clean_Baseline_Macro_F1": clean_gnb,
-            "Drop_at_30pct_MCAR": miss_gnb_drop,
+            "Drop_at_30pct_MCAR_Median": miss_gnb_drop,
+            "Drop_at_30pct_MCAR_KNN": miss_gnb_drop_knn,
             "Drop_at_20pct_Outliers_TrainOnly": out_gnb_drop_to,
             "Drop_at_20pct_Outliers_TrainTest": out_gnb_drop_tt,
             "Raw_Scale_Distortion_Drop": scal_gnb_raw_drop,
-            "Pruned_8Feat_Diff": feat_gnb_8_diff,
-            "Primary_Vulnerability": "Severe variance distortion by magnitude outliers",
-            "Optimal_Stress_Condition": "Uncorrelated Gaussian features without extreme tails"
+            "Pruned_VIF10_Diff": feat_gnb_diff,
+            "Primary_Vulnerability": "Variance inflation under outliers",
+            "Optimal_Stress_Condition": "VIF-pruned features and MCAR missingness"
         },
         {
             "Model_Algorithm": "k-Nearest Neighbors (k=7)",
             "Paradigm": "Instance-Based Nonparametric",
             "Clean_Baseline_Macro_F1": clean_knn,
-            "Drop_at_30pct_MCAR": miss_knn_drop,
+            "Drop_at_30pct_MCAR_Median": miss_knn_drop,
+            "Drop_at_30pct_MCAR_KNN": miss_knn_drop_knn,
             "Drop_at_20pct_Outliers_TrainOnly": out_knn_drop_to,
             "Drop_at_20pct_Outliers_TrainTest": out_knn_drop_tt,
             "Raw_Scale_Distortion_Drop": scal_knn_raw_drop,
-            "Pruned_8Feat_Diff": feat_knn_8_diff,
-            "Primary_Vulnerability": "Total breakdown under unscaled distances and test spikes",
-            "Optimal_Stress_Condition": "Locally dense clusters with normalized metric spaces"
+            "Pruned_VIF10_Diff": feat_knn_diff,
+            "Primary_Vulnerability": "Unscaled distances and test-time spikes",
+            "Optimal_Stress_Condition": "Clean normalized metric spaces"
         },
     ]
     master_df = pd.DataFrame(master_records)
@@ -1468,11 +1494,16 @@ def merge_metrics_summary(dist_metrics, sweep_df, clust_comp_df, clust_metrics,
             paired_summary[f"{int(frac*100)}pct"] = {
                 "dt_diff_mean": float(grp["DT_Diff_Median_minus_KNN"].mean()),
                 "dt_diff_std": float(grp["DT_Diff_Median_minus_KNN"].std()),
+                "dt_knn_wins_out_of_10": int((grp["DT_Diff_Median_minus_KNN"] < 0).sum()),
                 "knn_diff_mean": float(grp["KNN_Diff_Median_minus_KNN"].mean()),
                 "knn_diff_std": float(grp["KNN_Diff_Median_minus_KNN"].std()),
+                "knn_knn_wins_out_of_10": int((grp["KNN_Diff_Median_minus_KNN"] < 0).sum()),
                 "kmeans_ari_diff_mean": float(grp["KMeans_ARI_Diff_Median_minus_KNN"].mean()),
                 "kmeans_ari_diff_std": float(grp["KMeans_ARI_Diff_Median_minus_KNN"].std()),
+                "kmeans_knn_wins_out_of_10": int((grp["KMeans_ARI_Diff_Median_minus_KNN"] < 0).sum()),
             }
+
+    pruned_row = feat_df[feat_df["Feature_Set"] == "VIF<=10 Pruned"].iloc[0]
 
     summary["stress_test_evaluation"] = {
         "seeds_evaluated": SEEDS,
@@ -1492,7 +1523,6 @@ def merge_metrics_summary(dist_metrics, sweep_df, clust_comp_df, clust_metrics,
             "dt_f1_drop_at_10pct_median": float(clean_dt - miss_df[(miss_df["Missing_Fraction"] == 0.10) & (miss_df["Imputer"] == "Median")]["DT_Macro_F1"].values[0]),
             "dt_f1_drop_at_20pct_median": float(clean_dt - miss_df[(miss_df["Missing_Fraction"] == 0.20) & (miss_df["Imputer"] == "Median")]["DT_Macro_F1"].values[0]),
             "dt_f1_drop_at_20pct_knn": float(clean_dt - miss_df[(miss_df["Missing_Fraction"] == 0.20) & (miss_df["Imputer"] == "KNN")]["DT_Macro_F1"].values[0]),
-            "graceful_threshold_exceeded_at": "Median DT remains within 0.02 at 10% (drop 0.0189) and exceeds 0.02 at 20% (drop 0.0386); KNN DT remains within 0.02 at 20% (drop 0.0120) and exceeds 0.02 at 30% (drop 0.0269)",
             "paired_diff_summary": paired_summary,
             "summary_table": miss_df.to_dict(orient="records")
         },
@@ -1515,10 +1545,12 @@ def merge_metrics_summary(dist_metrics, sweep_df, clust_comp_df, clust_metrics,
         },
         "srq4_feature_reduction": {
             "full_16_max_vif": float(feat_df[feat_df["Feature_Set"] == "16 Full Features"]["Max_VIF"].values[0]),
-            "pruned_8_max_vif": float(feat_df[feat_df["Feature_Set"] == "8-Feature Relevance Pruned"]["Max_VIF"].values[0]),
-            "dt_f1_diff_pruned_8": float(feat_df[feat_df["Feature_Set"] == "8-Feature Relevance Pruned"]["DT_Macro_F1"].values[0] - clean_dt),
-            "knn_f1_diff_pruned_8": float(feat_df[feat_df["Feature_Set"] == "8-Feature Relevance Pruned"]["KNN_Macro_F1"].values[0] - clean_knn),
-            "gnb_f1_diff_pruned_8": float(feat_df[feat_df["Feature_Set"] == "8-Feature Relevance Pruned"]["GNB_Macro_F1"].values[0] - clean_gnb),
+            "pruned_vif10_dims": int(round(float(pruned_row["Dimensions"]))),
+            "pruned_vif10_max_vif": float(pruned_row["Max_VIF"]),
+            "dt_f1_diff_pruned": float(pruned_row["DT_Macro_F1"]) - clean_dt,
+            "knn_f1_diff_pruned": float(pruned_row["KNN_Macro_F1"]) - clean_knn,
+            "gnb_f1_diff_pruned": float(pruned_row["GNB_Macro_F1"]) - clean_gnb,
+            "kmeans_ari_diff_pruned": float(pruned_row["KMeans_ARI"]) - float(feat_df[feat_df["Feature_Set"] == "16 Full Features"]["KMeans_ARI"].values[0]),
             "summary_table": feat_df.to_dict(orient="records")
         },
         "master_comparative_table": master_df.to_dict(orient="records")

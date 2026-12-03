@@ -652,27 +652,25 @@ def rank_features(df, features=None, target_col=TARGET_COL, output_table_path="r
     
     corr_tr = X.corr(method="pearson").abs()
     
-    selected_subset = []
+    corr_pruned = []
     reasons = {}
     
     for _, row in ranking_df.iterrows():
         f = row["Feature"]
         conflict = None
         max_r = 0.0
-        for s in selected_subset:
+        for s in corr_pruned:
             r = float(corr_tr.loc[f, s])
             if r >= 0.90:
                 if r > max_r:
                     max_r = r
                     conflict = s
         if conflict is None:
-            selected_subset.append(f)
-            reasons[f] = "Kept (Relevance-Selected)"
+            corr_pruned.append(f)
+            reasons[f] = "Passed (|r| < 0.90)"
         else:
             reasons[f] = f"Dropped (Collinear with {conflict}, |r|={max_r:.4f})"
             
-    ranking_df["Selection_Status"] = ranking_df["Feature"].map(reasons)
-    
     scaler = StandardScaler()
     X_s = pd.DataFrame(scaler.fit_transform(X), columns=features)
     vifs_full = {}
@@ -684,6 +682,38 @@ def rank_features(df, features=None, target_col=TARGET_COL, output_table_path="r
         vifs_full[col] = float(1.0 / (1.0 - r2)) if r2 < 1.0 else np.inf
     ranking_df["Full_16_VIF"] = ranking_df["Feature"].map(vifs_full).round(2)
     
+    X_corr = X[corr_pruned]
+    X_corr_s = pd.DataFrame(scaler.fit_transform(X_corr), columns=corr_pruned)
+    vifs_corr = {}
+    for col in corr_pruned:
+        y_col = X_corr_s[col]
+        X_rest = X_corr_s.drop(columns=[col])
+        reg = LinearRegression().fit(X_rest, y_col)
+        r2 = reg.score(X_rest, y_col)
+        vifs_corr[col] = float(1.0 / (1.0 - r2)) if r2 < 1.0 else np.inf
+    ranking_df["Corr_Pruned_VIF"] = ranking_df["Feature"].map(vifs_corr).round(2)
+
+    selected_subset = list(corr_pruned)
+    while len(selected_subset) > 1:
+        X_curr = X[selected_subset]
+        X_curr_s = pd.DataFrame(scaler.fit_transform(X_curr), columns=selected_subset)
+        curr_vifs = {}
+        for col in selected_subset:
+            y_col = X_curr_s[col]
+            X_rest = X_curr_s.drop(columns=[col])
+            reg = LinearRegression().fit(X_rest, y_col)
+            r2 = reg.score(X_rest, y_col)
+            curr_vifs[col] = float(1.0 / (1.0 - r2)) if r2 < 1.0 else np.inf
+        max_col = max(curr_vifs, key=curr_vifs.get)
+        if curr_vifs[max_col] <= 10.0:
+            break
+        reasons[max_col] = f"Dropped (Iterative VIF > 10: {curr_vifs[max_col]:.2f})"
+        selected_subset.remove(max_col)
+
+    for f in selected_subset:
+        reasons[f] = "Kept (VIF <= 10)"
+    ranking_df["Selection_Status"] = ranking_df["Feature"].map(reasons)
+
     X_sel = X[selected_subset]
     X_sel_s = pd.DataFrame(scaler.fit_transform(X_sel), columns=selected_subset)
     vifs_sel = {}
@@ -862,7 +892,9 @@ def build_and_save_metrics_summary(raw_audit, clean_audit, num_summary, class_di
             "vif_table": vif_df.to_dict(orient="records")
         },
         "feature_selection": {
-            "selected_subset_8": selected_subset,
+            "selected_subset_vif10": selected_subset,
+            "selected_subset_count": len(selected_subset),
+            "selected_subset_max_vif": float(rank_df["Pruned_Subset_VIF"].max()),
             "anova_top_3": rank_df.nsmallest(3, "ANOVA_Rank")["Feature"].tolist(),
             "mi_top_3": rank_df.nsmallest(3, "MI_Rank")["Feature"].tolist(),
             "feature_ranking_table": rank_df.to_dict(orient="records")
@@ -947,7 +979,7 @@ def run_pipeline():
         output_table_path="results/tables/feature_selection_summary.csv"
     )
     print(f"  Train split collinear pairs (|r| >= 0.90): {len(high_corr_df)}")
-    print(f"  Selected pruned 8-feature subset: {selected_subset}")
+    print(f"  Selected VIF<=10 pruned subset ({len(selected_subset)} features): {selected_subset}")
     print("  Saved fig06_correlation_heatmap.png, high_correlation_pairs.csv, vif_summary.csv, and feature_selection_summary.csv")
     
     print("\n[Step 8/8] Performing Train-Only Principal Component Analysis (Figure 07)...")
