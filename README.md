@@ -128,11 +128,13 @@ cse477-group10-stress-test/
 │   ├── figures/                           # 17 figure pairs (fig01..fig16 + fig09b, PNG + PDF)
 │   └── tables/                            # CSV tables (including 10-seed & paired logs) + metrics_summary.json
 ├── report/
+│   ├── project_report.pdf                 # Compiled final research report (PDF)
 │   └── latex/
 │       ├── main.tex                       # Overleaf-ready LaTeX research report
 │       └── references.bib                 # 18 verified BibTeX references
+├── presentation/
+│   └── Surviving Imperfect Data Presentation.pptx  # Final 14-slide presentation deck
 ├── requirements.txt                       # Python dependencies
-├── PROJECT_CONTEXT.md                     # Authoritative project specification
 └── README.md                              # Project documentation
 ```
 
